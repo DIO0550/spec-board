@@ -18,9 +18,9 @@ import {
   getTasks as getTasksInvoke,
   type OpenProjectPayload,
   openProject as openProjectInvoke,
+  TauriError,
   updateColumns as updateColumnsInvoke,
 } from "@/lib/tauri";
-import { TauriError } from "@/lib/tauri/tauriError";
 import { Task, type TaskPayload } from "@/types/task";
 import { Result } from "@/utils/result";
 import { ProjectProvider, type ProjectState } from "..";

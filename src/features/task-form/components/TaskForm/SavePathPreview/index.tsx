@@ -1,4 +1,4 @@
-import type { PreviewTaskFilenamePayload } from "@/lib/tauri/taskCommands/types";
+import type { PreviewTaskFilenamePayload } from "@/lib/tauri";
 
 type SavePathPreviewProps = {
   /** 計算済みのプレビュー結果 */

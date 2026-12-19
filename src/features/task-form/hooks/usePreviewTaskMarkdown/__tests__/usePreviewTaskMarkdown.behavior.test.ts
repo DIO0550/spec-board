@@ -1,9 +1,11 @@
 import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { previewTaskMarkdown } from "@/lib/tauri";
-import type { PreviewTaskMarkdownParams } from "@/lib/tauri/taskCommands/types";
-import { TauriError } from "@/lib/tauri/tauriError";
+import {
+  type PreviewTaskMarkdownParams,
+  previewTaskMarkdown,
+  TauriError,
+} from "@/lib/tauri";
 import { Result } from "@/utils/result";
 import { type PreviewMarkdownState, usePreviewTaskMarkdown } from "..";
 

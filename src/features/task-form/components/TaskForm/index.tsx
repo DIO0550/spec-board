@@ -18,7 +18,7 @@ import type { TaskFormValues } from "@/features/task-form/types";
 import type {
   PreviewTaskFilenamePayload,
   PreviewTaskMarkdownParams,
-} from "@/lib/tauri/taskCommands/types";
+} from "@/lib/tauri";
 import type { Column } from "@/types/column";
 import type { Task } from "@/types/task";
 import { SavePathPreview as SavePathPreviewView } from "./SavePathPreview";

@@ -11,7 +11,7 @@ import type {
   PreviewTaskFilenamePayload,
   PreviewTaskMarkdownParams,
   TaskTemplatePayload,
-} from "@/lib/tauri/taskCommands/types";
+} from "@/lib/tauri";
 import {
   type ProjectError,
   projectErrorMessage,

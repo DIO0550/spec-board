@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { previewTaskMarkdown } from "@/lib/tauri";
-import type { PreviewTaskMarkdownParams } from "@/lib/tauri/taskCommands/types";
-import { TauriError } from "@/lib/tauri/tauriError";
+import {
+  type PreviewTaskMarkdownParams,
+  previewTaskMarkdown,
+  TauriError,
+} from "@/lib/tauri";
 
 export type PreviewMarkdownState =
   | { kind: "pending"; markdown: null; error: null }

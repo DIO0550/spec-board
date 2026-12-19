@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { getTaskTemplates } from "@/lib/tauri";
-import type { TaskTemplatePayload } from "@/lib/tauri/taskCommands/types";
+import { getTaskTemplates, type TaskTemplatePayload } from "@/lib/tauri";
 
 /** タスクテンプレート一覧の取得状態（読み取り系のため失敗トーストは出さない）。 */
 export type TaskTemplatesState =

@@ -1,7 +1,6 @@
 import type { ProjectData } from "@/domains/project-data";
 import { WatcherSession } from "@/domains/watcher-session";
-import type { GetTasksPayload } from "@/lib/tauri";
-import type { TauriError } from "@/lib/tauri/tauriError";
+import type { GetTasksPayload, TauriError } from "@/lib/tauri";
 import type { Result } from "@/utils/result";
 import type { ResyncRequest } from "../resyncRequests";
 import type { ProjectState } from "../state/projectState";

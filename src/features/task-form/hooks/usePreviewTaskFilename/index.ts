@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { previewTaskFilename } from "@/lib/tauri";
-import type { PreviewTaskFilenamePayload } from "@/lib/tauri/taskCommands/types";
+import {
+  type PreviewTaskFilenamePayload,
+  previewTaskFilename,
+} from "@/lib/tauri";
 
 export type UsePreviewTaskFilenameArgs = {
   title: string;

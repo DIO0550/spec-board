@@ -2,12 +2,12 @@ import { expectTypeOf, test } from "vitest";
 import type { TaskSelectProps } from "@/components/TaskSelect";
 import type { TaskFilePath, TaskId } from "@/domains/task-identity";
 import { TaskLinks } from "@/domains/task-links";
-import type { AddLinkParams } from "@/lib/tauri/linkCommands/types";
 import type {
+  AddLinkParams,
   DeleteTaskParams,
   MoveTaskParams,
   UpdateTaskParams,
-} from "@/lib/tauri/taskCommands/types";
+} from "@/lib/tauri";
 import { Task } from "@/types/task";
 
 test("TaskIdとTaskFilePathは相互代入できずstringへだけ拡張できる", () => {

@@ -4,8 +4,8 @@ import {
   getTrashedTasks,
   purgeTrashedTask,
   restoreTrashedTask,
+  type TrashedTaskPayload,
 } from "@/lib/tauri";
-import type { TrashedTaskPayload } from "@/lib/tauri/taskCommands/types";
 
 /** ゴミ箱一覧の取得状態。 */
 export type TrashedTasksState =

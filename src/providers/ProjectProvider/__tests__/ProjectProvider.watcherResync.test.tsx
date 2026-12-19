@@ -13,8 +13,8 @@ import {
   getTasks as getTasksInvoke,
   type OpenProjectPayload,
   openProject as openProjectInvoke,
+  TauriError,
 } from "@/lib/tauri";
-import { TauriError } from "@/lib/tauri/tauriError";
 import type { Column } from "@/types/column";
 import { Task, type TaskPayload } from "@/types/task";
 import { Result } from "@/utils/result";
