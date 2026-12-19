@@ -1031,11 +1031,11 @@ impl CommitInjectingTaskIo {
     }
 
     fn inject(&self) {
-        let consumed =
-            self.remaining
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |remaining| {
-                    remaining.checked_sub(1)
-                });
+        let consumed = self
+            .remaining
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |remaining| {
+                remaining.checked_sub(1)
+            });
         if consumed.is_err() {
             return;
         }

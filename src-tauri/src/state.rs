@@ -284,7 +284,7 @@ impl AppState {
     pub(crate) fn reserve_session_id(&self) -> Result<SessionId, SessionIdExhausted> {
         let reserved = self
             .next_session_id
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |next_session_id| {
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |next_session_id| {
                 next_session_id.checked_add(1)
             })
             .map_err(|_| SessionIdExhausted)?;

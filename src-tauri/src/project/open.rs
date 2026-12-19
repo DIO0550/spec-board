@@ -263,10 +263,13 @@ pub enum OpenProjectError {
     /// prepare / thread stage は`swap_open`より前に完了するため、失敗時はresident
     /// domain/resourcesを一切変更しない。
     #[error("ファイル監視の初期化に失敗しました: {source}")]
-    WatcherInitFailed {
-        #[from]
-        source: WatcherError,
-    },
+    WatcherInitFailed { source: WatcherError },
+}
+
+impl From<WatcherError> for OpenProjectError {
+    fn from(source: WatcherError) -> Self {
+        Self::WatcherInitFailed { source }
+    }
 }
 
 impl From<OpenProjectError> for OpenProjectCommandError {
