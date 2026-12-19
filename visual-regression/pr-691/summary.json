@@ -1,11 +1,11 @@
 {
-  "reportVersion": "ea7b51063722a704254fe04febe91919daf712f9",
+  "reportVersion": "efe270f79c47dcebd22fd8cca91109bb03026217",
   "maxDiffRatio": 0.002,
-  "changed": 1,
+  "changed": 0,
   "new": 0,
   "deleted": 0,
-  "passed": 631,
-  "failed": 1,
+  "passed": 632,
+  "failed": 0,
   "results": [
     {
       "story": "app--all-props",
@@ -26,12 +26,12 @@
       "title": "App",
       "name": "Command Palette Keyboard",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 16,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "app--default",
@@ -287,7 +287,7 @@
       "name": "Comfortable",
       "status": "passed",
       "reason": "within-threshold",
-      "diffPixels": 21,
+      "diffPixels": 20,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
@@ -300,7 +300,7 @@
       "name": "Compact",
       "status": "passed",
       "reason": "within-threshold",
-      "diffPixels": 22,
+      "diffPixels": 20,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
@@ -339,7 +339,7 @@
       "name": "Edge Cases",
       "status": "passed",
       "reason": "within-threshold",
-      "diffPixels": 21,
+      "diffPixels": 20,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
@@ -352,7 +352,7 @@
       "name": "Focus",
       "status": "passed",
       "reason": "within-threshold",
-      "diffPixels": 20,
+      "diffPixels": 21,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
@@ -2729,13 +2729,13 @@
       "id": "features-board-components-listview--all-props",
       "title": "features/board/components/ListView",
       "name": "All Props",
-      "status": "changed",
-      "reason": "pixel-diff",
-      "diffPixels": 4165,
-      "diffRatio": 0.0045000000000000005,
+      "status": "passed",
+      "reason": "match",
+      "diffPixels": 0,
+      "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-board-components-listview--default",
@@ -6786,12 +6786,12 @@
       "title": "features/task-form/components/TaskCreateScreen",
       "name": "Labels Popover Open",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 16,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-task-form-components-taskcreatescreen--parent-popover-open",
