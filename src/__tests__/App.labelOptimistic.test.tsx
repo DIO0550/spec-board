@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 import { App } from "@/App";
+import { LabelDefinition } from "@/domains/label-definition";
 import { WATCHER_SESSION_FIXTURE } from "@/domains/watcher-session/__tests__/fixture";
 import {
   getColumns as getColumnsInvoke,
@@ -124,7 +125,11 @@ beforeEach(() => {
   // 編集画面ラベル popover の候補。既存ラベルはここに含め、トグル解除できるようにする。
   getLabelsMock.mockResolvedValue(
     Result.ok({
-      labels: [{ name: "existing" }, { name: "bug" }, { name: "frontend" }],
+      labels: LabelDefinition.listFromWire([
+        { name: "existing" },
+        { name: "bug" },
+        { name: "frontend" },
+      ]),
       usageCounts: {},
     }),
   );

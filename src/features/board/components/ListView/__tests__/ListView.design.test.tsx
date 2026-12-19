@@ -42,12 +42,15 @@ const columns: Column[] = [
   { name: "Done", order: 1, color: "#16a34a" },
 ];
 
-const render = (tasks: Task[], filterActive = false) => {
+const render = (
+  tasks: Task[],
+  options: { filterActive?: boolean; today?: string } = {},
+) => {
   act(() => {
     root?.render(
       createElement(ListView, {
         tasks,
-        filterActive,
+        ...options,
         columns,
         doneColumn: "Done",
         onTaskClick: vi.fn(),
@@ -57,8 +60,20 @@ const render = (tasks: Task[], filterActive = false) => {
   });
 };
 
+test("一覧の期限は指定した基準日からの相対日数で表示する", () => {
+  const tasks = [createTask({ due: "2026-09-13" })];
+  render(tasks, { today: "2026-09-12" });
+  expect(container?.textContent).toContain("あと 1 日");
+
+  render(tasks, { today: "2026-09-13" });
+  expect(container?.textContent).toContain("今日");
+
+  render(tasks, { today: "2026-09-14" });
+  expect(container?.textContent).toContain("1 日超過（期限切れ）");
+});
+
 test("有効な絞り込みで0件の場合はno-results状態を描画する", () => {
-  render([], true);
+  render([], { filterActive: true });
 
   expect(container?.querySelector("[data-list-no-results]")?.textContent).toBe(
     "条件に一致するタスクがありません",

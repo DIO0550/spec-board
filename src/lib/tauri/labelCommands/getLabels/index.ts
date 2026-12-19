@@ -1,13 +1,26 @@
+import { LabelDefinition } from "@/domains/label-definition";
 import { invokeWrapped } from "@/lib/tauri/invokeWrapped";
-import type { TauriError } from "@/lib/tauri/tauriError";
-import type { Result } from "@/utils/result";
-import type { GetLabelsPayload } from "../types";
+import { TauriError } from "@/lib/tauri/tauriError";
+import { Result } from "@/utils/result";
+import type { GetLabelsPayload, GetLabelsRawPayload } from "../types";
 
 /**
- * 現在のプロジェクトのラベルマスタ定義一覧を取得する。
- * labels.yml 不在時は空配列（暗黙ラベル）。読み取り系 command のため
- * 失敗時に書き込み失敗トースト（mutation 通知）の対象にはしない。
- * @returns 成功時は Result.ok({labels})、失敗時は Result.err(TauriError)
+ * 現在のプロジェクトのラベルを定義順に復元する。
+ * @returns ラベル定義と使用件数。取得・変換に失敗した場合は TauriError。
  */
-export const getLabels = (): Promise<Result<GetLabelsPayload, TauriError>> =>
-  invokeWrapped<GetLabelsPayload>("get_labels");
+export const getLabels = async (): Promise<
+  Result<GetLabelsPayload, TauriError>
+> => {
+  const result = await invokeWrapped<GetLabelsRawPayload>("get_labels");
+  if (!result.ok) {
+    return result;
+  }
+  try {
+    return Result.ok({
+      labels: LabelDefinition.listFromWire(result.value.labels),
+      usageCounts: result.value.usageCounts,
+    });
+  } catch (cause) {
+    return Result.err(TauriError.from(cause, "get_labels"));
+  }
+};

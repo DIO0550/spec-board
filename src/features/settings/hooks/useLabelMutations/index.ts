@@ -1,7 +1,10 @@
 import { useCallback, useRef, useState } from "react";
-import type { LabelName, LabelUpdateArgs } from "@/domains/label-definition";
+import type {
+  LabelCreateArgs,
+  LabelName,
+  LabelUpdateArgs,
+} from "@/domains/label-definition";
 import {
-  type CreateLabelArgs,
   createLabel,
   type DeleteLabelPayload,
   deleteLabel,
@@ -23,7 +26,7 @@ export type UseLabelMutationsResult = {
    * @param args - 作成内容
    * @returns 成功なら true、失敗・pending 中なら false（失敗トーストは共通層が発火する）
    */
-  create: (args: CreateLabelArgs) => Promise<boolean>;
+  create: (args: LabelCreateArgs) => Promise<boolean>;
   /**
    * ラベルを更新する（PUT）。成功時のみ reload を呼ぶ。
    * @param args - 更新内容
@@ -89,7 +92,7 @@ export const useLabelMutations = (
    * @returns 成功なら true、失敗・pending 中なら false
    */
   const create = useCallback(
-    (args: CreateLabelArgs): Promise<boolean> =>
+    (args: LabelCreateArgs): Promise<boolean> =>
       guard(async () => {
         const result = await createLabel(args);
         if (!result.ok) {

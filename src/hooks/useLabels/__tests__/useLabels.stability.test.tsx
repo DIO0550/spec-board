@@ -9,6 +9,7 @@ import {
   test,
   vi,
 } from "vitest";
+import { LabelDefinition } from "@/domains/label-definition";
 import { type LabelsResource, useLabels } from "@/hooks/useLabels";
 import { getLabels } from "@/lib/tauri";
 import { Result } from "@/utils/result";
@@ -116,7 +117,10 @@ const rerender = async (
 
 test("同一 projectKey で再レンダーしても labels 配列の参照が変わらない", async () => {
   getLabelsMock.mockResolvedValue(
-    Result.ok({ labels: [{ name: "bug", color: "red" }], usageCounts: {} }),
+    Result.ok({
+      labels: LabelDefinition.listFromWire([{ name: "bug", color: "red" }]),
+      usageCounts: {},
+    }),
   );
   const first = await mount("proj-1");
   const firstLabels = first?.labels;
@@ -126,7 +130,10 @@ test("同一 projectKey で再レンダーしても labels 配列の参照が変
 
 test("同一 projectKey で再レンダーしても戻り値オブジェクトの参照が変わらない", async () => {
   getLabelsMock.mockResolvedValue(
-    Result.ok({ labels: [{ name: "bug", color: "red" }], usageCounts: {} }),
+    Result.ok({
+      labels: LabelDefinition.listFromWire([{ name: "bug", color: "red" }]),
+      usageCounts: {},
+    }),
   );
   const first = await mount("proj-1");
   const second = await rerender("proj-1");

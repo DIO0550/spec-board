@@ -1,10 +1,9 @@
 import roundTrip from "@fixtures/label-name/round-trip.json";
 import { expect, test } from "vitest";
-import type { WireLabelDefinition } from "@/lib/tauri";
-import { LabelDefinition, LabelDraft } from "../index";
+import { LabelDefinition, LabelDraft, type StoredLabel } from "../index";
 
 test("fromWire が全フィールドを写す", () => {
-  const wire: WireLabelDefinition = {
+  const wire: StoredLabel = {
     name: "bug",
     description: "A bug report",
     group: "type",
@@ -22,7 +21,7 @@ test("fromWire が全フィールドを写す", () => {
 });
 
 test("fromWire の欠損 optional フィールドは undefined 維持", () => {
-  const wire: WireLabelDefinition = { name: "minimal" };
+  const wire: StoredLabel = { name: "minimal" };
   const result = LabelDefinition.fromWire(wire);
   expect(result.name).toBe("minimal");
   expect(result.description).toBeUndefined();
@@ -32,7 +31,7 @@ test("fromWire の欠損 optional フィールドは undefined 維持", () => {
 });
 
 test("listFromWire が定義順を保持する", () => {
-  const wires: WireLabelDefinition[] = [
+  const wires: StoredLabel[] = [
     { name: "first" },
     { name: "second" },
     { name: "third" },
@@ -51,7 +50,7 @@ test.each(
 )("fixture identityCases: $id の name が raw 一致する（fromWire）", ({
   name,
 }) => {
-  const wire: WireLabelDefinition = { name };
+  const wire: StoredLabel = { name };
   const result = LabelDefinition.fromWire(wire);
   expect(result.name).toBe(name);
 });
@@ -119,7 +118,7 @@ test.each(
 )("fixture identityCases: $id の name identity 経路検証（create）", ({
   name,
 }) => {
-  const wire: WireLabelDefinition = { name };
+  const wire: StoredLabel = { name };
   const def = LabelDefinition.fromWire(wire);
   const draft = LabelDraft.fromDefinition(def);
   const args = LabelDraft.toCreateArgs(draft);
@@ -131,7 +130,7 @@ test.each(
 )("fixture identityCases: $id の name identity 経路検証（update）", ({
   name,
 }) => {
-  const wire: WireLabelDefinition = { name };
+  const wire: StoredLabel = { name };
   const def = LabelDefinition.fromWire(wire);
   const draft = LabelDraft.fromDefinition(def);
   const args = LabelDraft.toUpdateArgs(def.name, draft);

@@ -75,7 +75,7 @@ export const useLabels = (projectKey: string | undefined): LabelsResource => {
     }
     if (result.ok) {
       setState({
-        labels: LabelDefinition.listFromWire(result.value.labels),
+        labels: result.value.labels,
         usageCounts: result.value.usageCounts,
         status: "loaded",
       });

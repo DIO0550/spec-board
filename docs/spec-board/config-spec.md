@@ -190,8 +190,8 @@ labels:
 `get_labels` の payload は定義（labels.yml 由来）と派生値（使用数）を別フィールドで返す（1 オブジェクトに混ぜない）。
 
 ```ts
-type GetLabelsPayload = {
-  labels: WireLabelDefinition[];      // 定義順を保持（FE は adapter で domain 型へ変換）
+type GetLabelsRawPayload = {
+  labels: StoredLabel[];              // 定義順を保持
   usageCounts: { [name: string]: number }; // ラベル名 → 使用タスク件数
 };
 ```
@@ -199,7 +199,7 @@ type GetLabelsPayload = {
 - `usageCounts` は「そのラベルを使っているタスクの件数」。1 タスク内で同じラベルが重複していても 1 件（タスク単位で重複排除）。照合は完全一致・未正規化。
 - `usageCounts` はタスク側（frontmatter）由来のため、labels.yml に未定義の暗黙ラベルのキーも含み得る。FE は `labels[].name` で引くため余分なキーは無害（暗黙ラベルは `labels` に現れない）。
 - 集計は表示用のため eventual consistency を許容する（labels と tasks を厳密に同一トランザクションでは観測しない）。
-- **FE 型ドリフト注意**: FE の TS 型は手書きのため、Rust 側の `usageCounts` 追加だけでは TS ビルドは壊れない。`GetLabelsPayload` の TS 型に `usageCounts` を追加して追従する必要がある（FE 実装は別 Issue）。
+- FE の `getLabels` は受信時に各定義を `LabelDefinition` に変換し、定義順と `usageCounts` を保った `GetLabelsPayload` を返す。更新コマンド `updateLabel` は取得時の `LabelName` を要求する。IPC 上の名前は従来どおり未正規化の文字列とする。
 
 ### ラベル CRUD コマンド
 
