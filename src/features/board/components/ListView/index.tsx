@@ -15,6 +15,8 @@ type ListViewProps = {
   columns?: readonly Column[];
   /** 完了として取り消し線を付ける status。 */
   doneColumn?: string;
+  /** 期限表示の基準日。省略時はローカル日付を使う。 */
+  today?: string;
   /** 選択中の task ID（active row 表示用）。 */
   selectedTaskId?: TaskId | null;
   /** 絞り込み中か。0件時に空ボードとno-resultsを区別する。 */
@@ -131,6 +133,7 @@ export const ListView = ({
   tasks,
   columns,
   doneColumn = "Done",
+  today,
   selectedTaskId,
   filterActive = false,
   onAddTask,
@@ -319,7 +322,7 @@ export const ListView = ({
                                 <span className="text-muted">—</span>
                               )}
                             </span>
-                            <DueBadge due={task.due} />
+                            <DueBadge due={task.due} today={today} />
                             <span className="flex items-center gap-2">
                               <span className="h-1.5 flex-1 overflow-hidden rounded bg-surface-muted">
                                 <span

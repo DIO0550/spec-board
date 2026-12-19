@@ -20,6 +20,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const AllProps: Story = {
   args: {
+    today: "2026-09-13",
     tasks: initialTasks.map((task, index) => ({
       ...task,
       due: `2026-09-${String(index + 10).padStart(2, "0")}`,
