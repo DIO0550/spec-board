@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 import { App } from "@/App";
+import { LabelDefinition } from "@/domains/label-definition";
 import { WATCHER_SESSION_FIXTURE } from "@/domains/watcher-session/__tests__/fixture";
 import {
   getColumns as getColumnsInvoke,
@@ -115,7 +116,10 @@ beforeEach(() => {
   getLabelsMock.mockReset();
   getLabelsMock.mockResolvedValue(
     Result.ok({
-      labels: [{ name: "bug" }, { name: "feature" }],
+      labels: LabelDefinition.listFromWire([
+        { name: "bug" },
+        { name: "feature" },
+      ]),
       // BE 由来の usageCounts。App 側で live 集計に上書きされる。
       usageCounts: { bug: 1, feature: 1 },
     }),

@@ -1,9 +1,4 @@
 import { LabelColor } from "@/domains/label-color";
-import type {
-  CreateLabelArgs,
-  UpdateLabelArgs,
-  WireLabelDefinition,
-} from "@/lib/tauri";
 import type { Brand } from "@/types/brand";
 
 /** 保存済み identity としてのラベル名（raw・未正規化）。companion 経由でのみ生成される。 */
@@ -26,12 +21,25 @@ export const LabelName = {
     raw.trim().toLowerCase() as NormalizedLabelName,
 } as const;
 
-/** FE domain のラベルマスタ定義 1 件。 */
-export type LabelDefinition = {
-  readonly name: LabelName;
+/** ラベルの作成・更新で指定できる属性。 */
+type LabelMetadata = {
   description?: string;
   group?: string;
   color?: string;
+};
+
+/** 新規ラベルの名前は入力どおりに保持する。 */
+export type LabelCreateArgs = LabelMetadata & { name: string };
+
+/** 更新先は保存済みの名前に限る。 */
+export type LabelUpdateArgs = LabelMetadata & { readonly name: LabelName };
+
+/** 保存済みラベルの読み込み値。 */
+export type StoredLabel = LabelMetadata & { name: string; updated?: string };
+
+/** 識別子を確定したラベル定義。 */
+export type LabelDefinition = LabelMetadata & {
+  readonly name: LabelName;
   updated?: string;
 };
 
@@ -44,17 +52,7 @@ export type LabelDraft = {
 };
 
 /** フォームプレビュー表示専用の仮定義。name は Brand なしの素の string。 */
-export type LabelPreview = {
-  name: string;
-  description?: string;
-  group?: string;
-  color?: string;
-};
-
-/** update 送信用 args。identity を LabelName に固定する。 */
-export type LabelUpdateArgs = Omit<UpdateLabelArgs, "name"> & {
-  readonly name: LabelName;
-};
+export type LabelPreview = LabelMetadata & { name: string };
 
 /** 送信をブロックする validation エラー。 */
 export type LabelDraftError =
@@ -76,11 +74,11 @@ export type LabelDraftValidation = {
 /** LabelDefinition の companion API（adapter + 参照系）。 */
 export const LabelDefinition = {
   /**
-   * wire 型 → domain 変換。LabelName への cast はこの companion に閉じる。
-   * @param wire - IPC 由来の wire 型
+   * 保存された名前を正規化せずに識別子として復元する。
+   * @param wire - 保存済みのラベル
    * @returns domain 型の LabelDefinition
    */
-  fromWire: (wire: WireLabelDefinition): LabelDefinition => ({
+  fromWire: (wire: StoredLabel): LabelDefinition => ({
     name: wire.name as LabelName,
     description: wire.description,
     group: wire.group,
@@ -89,11 +87,11 @@ export const LabelDefinition = {
   }),
 
   /**
-   * get_labels payload の一覧を domain 型へ変換する（定義順を保持）。
-   * @param wires - wire 型の配列
+   * ラベルの定義順を保って復元する。
+   * @param wires - 保存済みのラベル一覧
    * @returns domain 型の配列
    */
-  listFromWire: (wires: readonly WireLabelDefinition[]): LabelDefinition[] =>
+  listFromWire: (wires: readonly StoredLabel[]): LabelDefinition[] =>
     wires.map(LabelDefinition.fromWire),
 
   /**
@@ -211,9 +209,9 @@ export const LabelDraft = {
   /**
    * create 用 args。name は raw のまま。任意フィールドは trim 後空なら undefined。
    * @param draft - フォーム入力値
-   * @returns wire 送信用の CreateLabelArgs
+   * @returns 作成するラベルの名前と属性
    */
-  toCreateArgs: (draft: LabelDraft): CreateLabelArgs => {
+  toCreateArgs: (draft: LabelDraft): LabelCreateArgs => {
     const trimmedDescription = draft.description.trim();
     const trimmedGroup = draft.group.trim();
     return {
@@ -230,7 +228,7 @@ export const LabelDraft = {
    * color のみ trim 済み実効値を送る。
    * @param name - 編集対象の persisted identity
    * @param draft - フォーム入力値
-   * @returns wire 送信用の LabelUpdateArgs
+   * @returns 更新先と変更後の属性
    */
   toUpdateArgs: (name: LabelName, draft: LabelDraft): LabelUpdateArgs => ({
     name,

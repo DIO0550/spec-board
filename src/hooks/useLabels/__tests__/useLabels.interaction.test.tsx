@@ -9,6 +9,7 @@ import {
   test,
   vi,
 } from "vitest";
+import { LabelDefinition } from "@/domains/label-definition";
 import { type LabelsResource, useLabels } from "@/hooks/useLabels";
 import { getLabels, TauriError } from "@/lib/tauri";
 import { Result } from "@/utils/result";
@@ -114,7 +115,7 @@ test("projectKey が undefined のとき getLabels を呼ばず idle になる",
 test("初回取得で loaded になり labels / usageCounts / byName を保持する", async () => {
   getLabelsMock.mockResolvedValue(
     Result.ok({
-      labels: [{ name: "bug", group: "type" }],
+      labels: LabelDefinition.listFromWire([{ name: "bug", group: "type" }]),
       usageCounts: { bug: 8 },
     }),
   );
@@ -181,14 +182,20 @@ test("同一 projectKey で初回ロードと reload が競合しても古い応
 
   await act(async () => {
     deferreds[1].resolve(
-      Result.ok({ labels: [{ name: "new" }], usageCounts: { new: 1 } }),
+      Result.ok({
+        labels: LabelDefinition.listFromWire([{ name: "new" }]),
+        usageCounts: { new: 1 },
+      }),
     );
     await Promise.resolve();
   });
 
   await act(async () => {
     deferreds[0].resolve(
-      Result.ok({ labels: [{ name: "old" }], usageCounts: { old: 9 } }),
+      Result.ok({
+        labels: LabelDefinition.listFromWire([{ name: "old" }]),
+        usageCounts: { old: 9 },
+      }),
     );
     await Promise.resolve();
   });

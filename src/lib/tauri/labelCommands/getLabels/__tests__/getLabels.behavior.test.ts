@@ -52,3 +52,11 @@ test("invoke が reject すると throw せず Result.err(TauriError) を返す"
     TauriError,
   );
 });
+
+test("ラベル一覧を復元できない場合も get_labels のエラーとして返す", async () => {
+  vi.mocked(invoke).mockResolvedValue({ labels: null, usageCounts: {} });
+  expect(await getLabels()).toMatchObject({
+    ok: false,
+    error: { command: "get_labels" },
+  });
+});
