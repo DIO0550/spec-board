@@ -42,8 +42,8 @@ jobs:
       - name: Biome check
         run: pnpm exec biome check
 
-      - name: oxlint
-        run: pnpm exec oxlint
+      - name: Tauri import boundaries and oxlint
+        run: pnpm lint
 
       - name: Test with coverage
         run: pnpm test:coverage
