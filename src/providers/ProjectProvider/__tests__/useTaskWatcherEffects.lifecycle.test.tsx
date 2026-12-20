@@ -60,6 +60,7 @@ const Harness = (props: {
 };
 
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   registerMock.mockReset();
   for (const key of Object.keys(handlers)) {
     delete handlers[key];
@@ -85,6 +86,7 @@ afterEach(() => {
   container?.remove();
   container = null;
   root = null;
+  vi.unstubAllGlobals();
 });
 
 /** 与えた callback で harness を描画する。 */
