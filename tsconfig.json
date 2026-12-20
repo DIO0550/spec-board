@@ -25,6 +25,6 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "fixtures"],
+  "include": ["src", "fixtures", "scripts/**/*.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

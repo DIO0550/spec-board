@@ -17,7 +17,8 @@
     "build-storybook": "storybook build",
     "visual:capture": "node ./scripts/storybook-visual-regression.mjs capture",
     "visual:compare": "node ./scripts/storybook-visual-regression.mjs compare",
-    "lint": "oxlint",
+    "check:imports": "node scripts/check-tauri-imports.ts",
+    "lint": "pnpm check:imports && oxlint",
     "lint:fix": "oxlint --fix",
     "release:tag": "scripts/create-release-tag.sh"
   },
