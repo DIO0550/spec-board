@@ -1,8 +1,8 @@
-import { listen as listenInvoke } from "@tauri-apps/api/event";
 import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { watcherSessionFixture } from "@/domains/watcher-session/__tests__/fixture";
+import { registerWatcherListener } from "@/lib/tauri";
 import type { ProjectState } from "../state/projectState";
 import { useTaskWatcherEffects } from "../useTaskWatcherEffects";
 import {
@@ -12,11 +12,11 @@ import {
 } from "../watcherEnvelopeGate";
 import { watcherEnvelope } from "./watcherEnvelopeHarness";
 
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
+vi.mock("@/lib/tauri", () => ({ registerWatcherListener: vi.fn() }));
 
-const listenMock = vi.mocked(listenInvoke);
+const registerMock = vi.mocked(registerWatcherListener);
 
-type Handler = (event: { payload: unknown }) => void;
+type Handler = Parameters<typeof registerWatcherListener>[1];
 
 const handlers: Record<string, Handler[]> = {};
 const unlistens: Record<string, ReturnType<typeof vi.fn>[]> = {};
@@ -60,19 +60,19 @@ const Harness = (props: {
 };
 
 beforeEach(() => {
-  listenMock.mockReset();
+  registerMock.mockReset();
   for (const key of Object.keys(handlers)) {
     delete handlers[key];
   }
   for (const key of Object.keys(unlistens)) {
     delete unlistens[key];
   }
-  listenMock.mockImplementation(((name: string, handler: Handler) => {
+  registerMock.mockImplementation((name, handler) => {
     const unlisten = vi.fn();
     handlers[name] = [...(handlers[name] ?? []), handler];
     unlistens[name] = [...(unlistens[name] ?? []), unlisten];
     return Promise.resolve(unlisten);
-  }) as unknown as typeof listenInvoke);
+  });
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -130,13 +130,13 @@ test("callback の参照が変わっても resync 中の buffer とカウンタ�
   });
   // resync-required で resyncing に入れ、後続の envelope を buffer させる。
   act(() => {
-    handlers["watcher-resync-required"]?.[0]?.({
-      payload: watcherEnvelope({ reason: "rescan" }),
-    });
+    handlers["watcher-resync-required"]?.[0]?.(
+      watcherEnvelope({ reason: "rescan" }),
+    );
   });
   act(() => {
-    handlers["task-updated"]?.[0]?.({
-      payload: watcherEnvelope({
+    handlers["task-updated"]?.[0]?.(
+      watcherEnvelope({
         task: {
           id: "tasks/a.md",
           title: "A",
@@ -151,7 +151,7 @@ test("callback の参照が変わっても resync 中の buffer とカウンタ�
           warnings: [],
         },
       }),
-    });
+    );
   });
   const bufferedLength = gate.current.buffer.length;
 
@@ -183,7 +183,13 @@ test("callback の参照が変わっても常設購読を張り替えない", as
   });
   await act(async () => {});
 
-  expect(listenMock).toHaveBeenCalledTimes(5);
+  expect(registerMock.mock.calls.map(([name]) => name).sort()).toEqual([
+    "task-created",
+    "task-deleted",
+    "task-updated",
+    "watcher-diagnostic",
+    "watcher-resync-required",
+  ]);
   for (const unlisten of firstUnlistens) {
     expect(unlisten).not.toHaveBeenCalled();
   }
@@ -207,7 +213,7 @@ test("StrictModeのsetup-cleanup-remountで古い購読だけを解除する", a
   });
   await act(async () => {});
 
-  expect(listenMock).toHaveBeenCalledTimes(10);
+  expect(registerMock).toHaveBeenCalledTimes(10);
   for (const eventUnlistens of Object.values(unlistens)) {
     expect(eventUnlistens).toHaveLength(2);
     expect(eventUnlistens[0]).toHaveBeenCalledTimes(1);

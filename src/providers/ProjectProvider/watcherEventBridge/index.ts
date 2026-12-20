@@ -1,6 +1,9 @@
-import type { UnlistenFn } from "@tauri-apps/api/event";
 import type { WatcherDiagnostic } from "@/domains/watcher-diagnostic";
 import type { WatcherSession } from "@/domains/watcher-session";
+import type {
+  WatcherListenerCleanup,
+  WatcherListenerRegistration,
+} from "@/lib/tauri";
 import type { ProjectAction } from "../reducer";
 import type { ProjectState } from "../state/projectState";
 import {
@@ -13,16 +16,6 @@ import {
   type WatcherGateRef,
   type WatcherResyncReason,
 } from "../watcherEnvelopeGate";
-
-/** 単一のwatcher event listenerを登録する外部依存。 */
-export type WatcherListenerRegistration = (
-  eventName: string,
-  /**
-   * event payloadを受け取るhandler。
-   * @param payload - 受信した生のpayload
-   */
-  handler: (payload: unknown) => void,
-) => Promise<UnlistenFn>;
 
 /** listener一式の登録結果。失敗は次のensureReadyで再試行できる。 */
 export type WatcherListenerReadiness =
@@ -136,7 +129,7 @@ export const createWatcherEventBridge = (
 ): WatcherEventBridge => {
   let registrationGeneration = 0;
   let registrationPromise: Promise<WatcherListenerReadiness> | null = null;
-  let activeUnlistens: readonly UnlistenFn[] = [];
+  let activeUnlistens: readonly WatcherListenerCleanup[] = [];
   let activeOpen: ActiveOpen | null = null;
 
   /**
