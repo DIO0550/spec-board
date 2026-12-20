@@ -9,8 +9,10 @@ import {
   test,
   vi,
 } from "vitest";
-import { previewTaskFilename } from "@/lib/tauri";
-import type { PreviewTaskFilenamePayload } from "@/lib/tauri/taskCommands/types";
+import {
+  type PreviewTaskFilenamePayload,
+  previewTaskFilename,
+} from "@/lib/tauri";
 import { Result } from "@/utils/result";
 import { type UsePreviewTaskFilenameArgs, usePreviewTaskFilename } from "..";
 

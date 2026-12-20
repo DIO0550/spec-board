@@ -63,6 +63,7 @@ export type {
   UpdateMilestoneArgs,
 } from "./milestoneCommands/types";
 export { updateMilestone } from "./milestoneCommands/updateMilestone";
+export { isMutationCommand } from "./mutationFailureMessage";
 export { archiveTask } from "./taskCommands/archiveTask";
 export { createTask } from "./taskCommands/createTask";
 export { deleteTask } from "./taskCommands/deleteTask";
@@ -89,6 +90,7 @@ export type {
   OpenProjectParams,
   OpenProjectPayload,
   OrphanStrategy,
+  PreviewTaskFilenamePayload,
   PreviewTaskMarkdownParams,
   PurgeTrashedTaskParams,
   RestoreTrashedTaskParams,
@@ -96,6 +98,7 @@ export type {
   TaskForestPayload,
   TaskProjectionPayload,
   TaskProjectionsPayload,
+  TaskTemplatePayload,
   TrashedTaskPayload,
   UnarchiveTaskParams,
   UnarchiveTaskPayload,
@@ -114,4 +117,8 @@ export type {
 export { TauriError } from "./tauriError";
 // toastSink
 export type { ToastSink } from "./toastSink";
-export { registerToastSink, unregisterToastSink } from "./toastSink";
+export {
+  dispatchToast,
+  registerToastSink,
+  unregisterToastSink,
+} from "./toastSink";

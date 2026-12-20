@@ -4,9 +4,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   getTaskTemplates,
   previewTaskMarkdown,
+  type TaskTemplatePayload,
   unregisterToastSink,
 } from "@/lib/tauri";
-import type { TaskTemplatePayload } from "@/lib/tauri/taskCommands/types";
 import { ToastProvider } from "@/providers/ToastProvider";
 import type { Column } from "@/types/column";
 import { Result } from "@/utils/result";

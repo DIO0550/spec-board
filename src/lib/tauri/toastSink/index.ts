@@ -6,6 +6,20 @@ export type ToastSink = (message: string, type: ToastType) => void;
 let sink: ToastSink | null = null;
 
 /**
+ * 現在の通知先にトーストを送る。未登録なら何もしない。
+ * @param message 表示するメッセージ
+ * @param type トーストの種類
+ * @returns 通知先に渡せた場合は true
+ */
+export const dispatchToast = (message: string, type: ToastType): boolean => {
+  if (sink === null) {
+    return false;
+  }
+  sink(message, type);
+  return true;
+};
+
+/**
  * トースト sink を登録し、その登録を取り消す cleanup 関数を返す。
  * App の useEffect から `return registerToastSink(showToast)` の形で使う想定。
  *

@@ -1,4 +1,4 @@
-import { isMutationCommand } from "@/lib/tauri/mutationFailureMessage";
+import { isMutationCommand } from "@/lib/tauri";
 import type { ProjectError } from "../errors";
 
 /**

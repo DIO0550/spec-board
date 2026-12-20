@@ -16,8 +16,7 @@ import {
   sortLabels,
 } from "@/features/settings/lib/labelSettings/derive";
 import type { LabelsResource } from "@/hooks/useLabels";
-import { exportLabels, saveFileDialog } from "@/lib/tauri";
-import { getToastSink } from "@/lib/tauri/toastSink";
+import { dispatchToast, exportLabels, saveFileDialog } from "@/lib/tauri";
 import { useLabelMutations } from "../../hooks/useLabelMutations";
 import { CreateLabelForm } from "./CreateLabelForm";
 import { LabelFilterBar } from "./LabelFilterBar";
@@ -162,7 +161,7 @@ export const LabelSettingsTab = ({
   /**
    * エクスポート（save ダイアログ → exportLabels invoke）。
    * 失敗 3 系統: (1) save() 例外は invoke allowlist 外で共通トーストが拾わないため、
-   * ここで明示的に sink へトーストを上げて中断する（サイレント失敗を防ぐ）。
+   * ここで明示的にトーストを表示して中断する（サイレント失敗を防ぐ）。
    * (2) ユーザーキャンセル(null) は no-op。
    * (3) BE export_labels 失敗は invoke allowlist 内で共通トーストが発火するため
    * 本関数では別途処理しない。
@@ -180,13 +179,10 @@ export const LabelSettingsTab = ({
         filters: [{ name: "YAML", extensions: ["yml", "yaml"] }],
       });
       if (!picked.ok) {
-        const sink = getToastSink();
-        if (sink !== null) {
-          sink(
-            `ラベルのエクスポートに失敗しました: ${picked.error.message}`,
-            "error",
-          );
-        }
+        dispatchToast(
+          `ラベルのエクスポートに失敗しました: ${picked.error.message}`,
+          "error",
+        );
         return;
       }
       if (picked.value === null) {

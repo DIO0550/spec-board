@@ -7,6 +7,7 @@ import {
   createLabel,
   deleteLabel,
   exportLabels,
+  registerToastSink,
   saveFileDialog,
   TauriError,
   updateLabel,
@@ -297,7 +298,11 @@ test("エクスポート: 成功 path → exportLabels 呼び出し", async () =
   expect(exportMock).toHaveBeenCalledWith({ path: "/tmp/labels.yml" });
 });
 
-test("エクスポート: キャンセル時は exportLabels 非呼び出し", async () => {
+test("エクスポート: キャンセル時は exportLabels 非呼び出し", async ({
+  onTestFinished,
+}) => {
+  const sink = vi.fn();
+  onTestFinished(registerToastSink(sink));
   saveMock.mockResolvedValue(Result.ok(null));
   render(baseResource());
   const allButtons = Array.from(
@@ -312,9 +317,14 @@ test("エクスポート: キャンセル時は exportLabels 非呼び出し", a
   });
   expect(saveMock).toHaveBeenCalled();
   expect(exportMock).not.toHaveBeenCalled();
+  expect(sink).not.toHaveBeenCalled();
 });
 
-test("エクスポート: save() 例外時は exportLabels 非呼び出し", async () => {
+test("エクスポート: save() 例外時は exportLabels 非呼び出し", async ({
+  onTestFinished,
+}) => {
+  const sink = vi.fn();
+  onTestFinished(registerToastSink(sink));
   saveMock.mockResolvedValue(Result.err(TauriError.from("plugin failed")));
   render(baseResource());
   const allButtons = Array.from(
@@ -328,6 +338,10 @@ test("エクスポート: save() 例外時は exportLabels 非呼び出し", asy
     await Promise.resolve();
   });
   expect(exportMock).not.toHaveBeenCalled();
+  expect(sink).toHaveBeenCalledExactlyOnceWith(
+    "ラベルのエクスポートに失敗しました: plugin failed",
+    "error",
+  );
 });
 
 test("エクスポート: in-flight 中の連打は無視され save / exportLabels は 1 回ずつしか呼ばれない", async () => {

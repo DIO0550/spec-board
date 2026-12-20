@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getArchivedTasks, unarchiveTask } from "@/lib/tauri";
-import type { ArchivedTaskPayload } from "@/lib/tauri/taskCommands/types";
+import {
+  type ArchivedTaskPayload,
+  getArchivedTasks,
+  unarchiveTask,
+} from "@/lib/tauri";
 
 /** アーカイブ一覧の取得状態。 */
 export type ArchivedTasksState =

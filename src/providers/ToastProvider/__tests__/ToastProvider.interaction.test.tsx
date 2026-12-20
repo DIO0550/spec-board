@@ -1,8 +1,7 @@
 import { act, createElement, StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
-import { unregisterToastSink } from "@/lib/tauri";
-import { getToastSink } from "@/lib/tauri/toastSink";
+import { dispatchToast, unregisterToastSink } from "@/lib/tauri";
 import { ToastProvider, useToasts } from "@/providers/ToastProvider";
 import type { ToastType, UseToastsResult } from "@/types/toast";
 
@@ -306,7 +305,9 @@ test("useToasts: throw メッセージに 'useToasts' を含む", () => {
 
 test("registerToastSink: Provider mount で sink が登録される", () => {
   renderWithProvider(() => {});
-  expect(getToastSink()).not.toBeNull();
+  act(() => {
+    expect(dispatchToast("mounted", "success")).toBe(true);
+  });
 });
 
 test("registerToastSink: sink 経由 showToast が toasts に反映される", () => {
@@ -314,10 +315,8 @@ test("registerToastSink: sink 経由 showToast が toasts に反映される", (
   renderWithProvider((r) => {
     latest = r;
   });
-  const sink = getToastSink();
-  expect(sink).not.toBeNull();
   act(() => {
-    sink?.("via-sink", "error");
+    dispatchToast("via-sink", "error");
   });
   expect((latest as unknown as UseToastsResult).toasts[0].message).toBe(
     "via-sink",
@@ -327,17 +326,21 @@ test("registerToastSink: sink 経由 showToast が toasts に反映される", (
 
 test("registerToastSink: Provider unmount で sink が解除される", () => {
   renderWithProvider(() => {});
-  expect(getToastSink()).not.toBeNull();
+  act(() => {
+    expect(dispatchToast("mounted", "success")).toBe(true);
+  });
   act(() => {
     root?.unmount();
   });
   root = null;
-  expect(getToastSink()).toBeNull();
+  expect(dispatchToast("unmounted", "error")).toBe(false);
 });
 
 test("registerToastSink: Provider 再 mount で新しい sink が登録される", () => {
   renderWithProvider(() => {});
-  const firstSink = getToastSink();
+  act(() => {
+    dispatchToast("first", "success");
+  });
   act(() => {
     root?.unmount();
   });
@@ -345,15 +348,21 @@ test("registerToastSink: Provider 再 mount で新しい sink が登録される
   container?.remove();
   container = null;
   renderWithProvider(() => {});
-  const secondSink = getToastSink();
-  expect(secondSink).not.toBeNull();
-  expect(secondSink).not.toBe(firstSink);
+  act(() => {
+    dispatchToast("second", "success");
+  });
+  const items = document.querySelectorAll("[data-toast-id]");
+  expect(items).toHaveLength(1);
+  expect(items[0].textContent).toContain("second");
 });
 
 test("registerToastSink: 古い sink を呼んでも新 Provider の toasts は変わらない", () => {
   // 1 つ目の Provider をマウントして sink への参照を確保する。
-  renderWithProvider(() => {});
-  const oldSink = getToastSink();
+  let oldSink: UseToastsResult["showToast"] | undefined;
+  renderWithProvider(({ showToast }) => {
+    oldSink = showToast;
+  });
+  expect(oldSink).toBeDefined();
   act(() => {
     root?.unmount();
   });
@@ -389,10 +398,8 @@ test("registerToastSink: StrictMode 配下でも sink 経由 showToast が toast
       ),
     ),
   );
-  const sink = getToastSink();
-  expect(sink).not.toBeNull();
   act(() => {
-    sink?.("strict", "success");
+    dispatchToast("strict", "success");
   });
   const toasts = (latest as unknown as UseToastsResult).toasts;
   expect(toasts.length).toBe(1);
@@ -518,10 +525,8 @@ test("内蔵 Container: children=null でも内蔵 Container は生存する", (
   // children に明示的に null を渡し、Provider が children なしでも内蔵 Container を
   // 描画することを検証する（createElement の第 3 引数で children を渡す canonical 形式）。
   render(createElement(ToastProvider, null, null));
-  const sink = getToastSink();
-  expect(sink).not.toBeNull();
   act(() => {
-    sink?.("alive", "success");
+    dispatchToast("alive", "success");
   });
   const containerEl = document.querySelector('[data-testid="toast-container"]');
   expect(containerEl).toBeTruthy();
