@@ -122,3 +122,9 @@ export {
   registerToastSink,
   unregisterToastSink,
 } from "./toastSink";
+// watcherEvents
+export {
+  registerWatcherListener,
+  type WatcherListenerCleanup,
+  type WatcherListenerRegistration,
+} from "./watcherEvents/registerWatcherListener";

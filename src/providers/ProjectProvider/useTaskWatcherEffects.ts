@@ -1,7 +1,7 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef } from "react";
 import type { WatcherDiagnostic } from "@/domains/watcher-diagnostic";
 import type { WatcherSession } from "@/domains/watcher-session";
+import { registerWatcherListener } from "@/lib/tauri";
 import type { ProjectAction } from "./reducer";
 import type { ProjectState } from "./state/projectState";
 import {
@@ -12,7 +12,6 @@ import {
 import {
   createWatcherEventBridge,
   type WatcherEventBridge,
-  type WatcherListenerRegistration,
 } from "./watcherEventBridge";
 
 /** useTaskWatcherEffectsが受け取る依存。 */
@@ -40,11 +39,6 @@ type TaskWatcherDeps = {
   readonly dispatch: (action: ProjectAction) => void;
 };
 
-const registerListener: WatcherListenerRegistration = (eventName, handler) =>
-  listen<unknown>(eventName, (event) => {
-    handler(event.payload);
-  });
-
 /**
  * ProjectProvider生涯で5つのwatcher eventを常設購読する。
  *
@@ -68,7 +62,7 @@ export const useTaskWatcherEffects = (
   const bridgeRef = useRef<WatcherEventBridge | null>(null);
   if (bridgeRef.current === null) {
     bridgeRef.current = createWatcherEventBridge({
-      register: registerListener,
+      register: registerWatcherListener,
       gate: deps.gate,
       /** @returns 最新のproject state */
       getState: () => depsRef.current.getState(),
