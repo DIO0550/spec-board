@@ -1,5 +1,8 @@
 {
-  "reportVersion": "8d398454cdd66b90d4aba1bdc3708c851858009b",
+  "reportVersion": "84a122c61889849c9150d1c14fd4aaf542e641ef",
+  "pr": 695,
+  "runId": "50736304010",
+  "runAttempt": "1",
   "maxDiffRatio": 0.002,
   "changed": 0,
   "new": 0,
@@ -26,12 +29,12 @@
       "title": "App",
       "name": "Command Palette Keyboard",
       "status": "passed",
-      "reason": "match",
-      "diffPixels": 0,
+      "reason": "within-threshold",
+      "diffPixels": 16,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": false
+      "hasDiff": true
     },
     {
       "story": "app--default",
@@ -273,12 +276,12 @@
       "title": "components/CommonComponentsGallery",
       "name": "All Props",
       "status": "passed",
-      "reason": "match",
-      "diffPixels": 0,
+      "reason": "within-threshold",
+      "diffPixels": 1,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": false
+      "hasDiff": true
     },
     {
       "story": "components-commoncomponentsgallery--comfortable",
@@ -286,12 +289,12 @@
       "title": "components/CommonComponentsGallery",
       "name": "Comfortable",
       "status": "passed",
-      "reason": "match",
-      "diffPixels": 0,
+      "reason": "within-threshold",
+      "diffPixels": 1,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": false
+      "hasDiff": true
     },
     {
       "story": "components-commoncomponentsgallery--compact",
@@ -299,12 +302,12 @@
       "title": "components/CommonComponentsGallery",
       "name": "Compact",
       "status": "passed",
-      "reason": "match",
-      "diffPixels": 0,
+      "reason": "within-threshold",
+      "diffPixels": 2,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": false
+      "hasDiff": true
     },
     {
       "story": "components-commoncomponentsgallery--dark",
@@ -312,12 +315,12 @@
       "title": "components/CommonComponentsGallery",
       "name": "Dark",
       "status": "passed",
-      "reason": "match",
-      "diffPixels": 0,
+      "reason": "within-threshold",
+      "diffPixels": 2,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": false
+      "hasDiff": true
     },
     {
       "story": "components-commoncomponentsgallery--default",
@@ -325,12 +328,12 @@
       "title": "components/CommonComponentsGallery",
       "name": "Default",
       "status": "passed",
-      "reason": "match",
-      "diffPixels": 0,
+      "reason": "within-threshold",
+      "diffPixels": 1,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": false
+      "hasDiff": true
     },
     {
       "story": "components-commoncomponentsgallery--edge-cases",
@@ -338,12 +341,12 @@
       "title": "components/CommonComponentsGallery",
       "name": "Edge Cases",
       "status": "passed",
-      "reason": "match",
-      "diffPixels": 0,
+      "reason": "within-threshold",
+      "diffPixels": 3,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": false
+      "hasDiff": true
     },
     {
       "story": "components-commoncomponentsgallery--focus",
@@ -351,12 +354,12 @@
       "title": "components/CommonComponentsGallery",
       "name": "Focus",
       "status": "passed",
-      "reason": "match",
-      "diffPixels": 0,
+      "reason": "within-threshold",
+      "diffPixels": 1,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": false
+      "hasDiff": true
     },
     {
       "story": "components-confirmdialog--all-props",
@@ -1716,12 +1719,12 @@
       "title": "features/board/components/ActiveBoardView",
       "name": "All Props",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 591,
-      "diffRatio": 0.0006,
+      "reason": "match",
+      "diffPixels": 0,
+      "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-board-components-activeboardview--default",
@@ -3445,12 +3448,12 @@
       "title": "features/board/components/TaskCard/TaskCardHeader",
       "name": "All Props",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 16,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-board-components-taskcard-taskcardheader--default",
@@ -4043,12 +4046,12 @@
       "title": "features/detail/components/DetailFields",
       "name": "All Props",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 11,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-detailfields--default",
@@ -4056,12 +4059,12 @@
       "title": "features/detail/components/DetailFields",
       "name": "Default",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 11,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-detailfields--edge-cases",
@@ -4069,12 +4072,12 @@
       "title": "features/detail/components/DetailFields",
       "name": "Edge Cases",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 11,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-detailscreen--all-props",
@@ -4082,12 +4085,12 @@
       "title": "features/detail/components/DetailScreen",
       "name": "All Props",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 11,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-detailscreen--broken-and-warnings",
@@ -4095,12 +4098,12 @@
       "title": "features/detail/components/DetailScreen",
       "name": "Broken And Warnings",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 11,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-detailscreen--default",
@@ -4108,12 +4111,12 @@
       "title": "features/detail/components/DetailScreen",
       "name": "Default",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 11,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-detailscreen--draft",
@@ -4121,12 +4124,12 @@
       "title": "features/detail/components/DetailScreen",
       "name": "Draft",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 11,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-detailscreen--edge-cases",
@@ -4459,12 +4462,12 @@
       "title": "features/detail/components/PropertiesSidebar",
       "name": "All Props",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 11,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-propertiessidebar--default",
@@ -4472,12 +4475,12 @@
       "title": "features/detail/components/PropertiesSidebar",
       "name": "Default",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 11,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-propertiessidebar--delete-confirmation",
@@ -4485,12 +4488,12 @@
       "title": "features/detail/components/PropertiesSidebar",
       "name": "Delete Confirmation",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 10,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-propertiessidebar--edge-cases",
@@ -4498,12 +4501,12 @@
       "title": "features/detail/components/PropertiesSidebar",
       "name": "Edge Cases",
       "status": "passed",
-      "reason": "within-threshold",
-      "diffPixels": 11,
+      "reason": "match",
+      "diffPixels": 0,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": true
+      "hasDiff": false
     },
     {
       "story": "features-detail-components-subissuesection--all-props",
@@ -6786,12 +6789,12 @@
       "title": "features/task-form/components/TaskCreateScreen",
       "name": "Labels Popover Open",
       "status": "passed",
-      "reason": "match",
-      "diffPixels": 0,
+      "reason": "within-threshold",
+      "diffPixels": 16,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": false
+      "hasDiff": true
     },
     {
       "story": "features-task-form-components-taskcreatescreen--parent-popover-open",
@@ -7163,12 +7166,12 @@
       "title": "features/task-form/components/TaskForm",
       "name": "Filled",
       "status": "passed",
-      "reason": "match",
-      "diffPixels": 0,
+      "reason": "within-threshold",
+      "diffPixels": 17,
       "diffRatio": 0,
       "hasExpected": true,
       "hasActual": true,
-      "hasDiff": false
+      "hasDiff": true
     },
     {
       "story": "features-task-form-components-taskform--submitting",

@@ -149,18 +149,18 @@
           <span class="ball ball--passed" aria-hidden="true"></span>
         </summary>
         <ul class="group__list">
-          <li data-nav-item data-search="features/board/components/emptystate default features-board-components-emptystate--default"><a href="./" data-open="features-board-components-emptystate--default" title="features-board-components-emptystate--default">features/board/components/EmptyState / Default</a></li>
+          <li data-nav-item data-search="features/board/components/emptystate default features-board-components-emptystate--default"><a href="./?run=50736304010-1" data-open="features-board-components-emptystate--default" title="features-board-components-emptystate--default">features/board/components/EmptyState / Default</a></li>
         </ul>
       </details>
         <p class="sidebar__empty" data-filter-empty hidden>No matching items</p>
       </div>
       <footer class="sidebar__footer">
         <p class="sidebar__brand">Storybook Visual Regression</p>
-        <p class="sidebar__version">Visual report UI v8 · 8d39845</p>
+        <p class="sidebar__version">Visual report UI v8 · 84a122c</p>
       </footer>
     </aside>
     <main>
-      <a class="backlink" href="../">← All items</a>
+      <a class="backlink" href="../?run=50736304010-1">← All items</a>
       <h1>features-board-components-emptystate--default</h1>
       <p class="lede">Open an item to compare it with Diff, Slide, 2up, Blend and Toggle. Threshold: 0.002 diff ratio.</p>
       <div class="totals"><span class="total"><span class="ball ball--changed" aria-hidden="true"></span><span>Changed</span><span>0</span></span><span class="total"><span class="ball ball--new" aria-hidden="true"></span><span>New</span><span>0</span></span><span class="total"><span class="ball ball--deleted" aria-hidden="true"></span><span>Deleted</span><span>0</span></span><span class="total"><span class="ball ball--passed" aria-hidden="true"></span><span>Passed</span><span>632</span></span></div>
@@ -168,8 +168,8 @@
       <h2 class="section__title">Passed items <span class="section__count">1</span></h2>
       <ul class="cards">
         <li class="card card--passed">
-          <a class="card__open" href="./" data-open="features-board-components-emptystate--default" aria-label="Open features-board-components-emptystate--default">
-            <span class="card__thumb checker"><img loading="lazy" src="../actual/features-board-components-emptystate--default.png" alt="features-board-components-emptystate--default"></span>
+          <a class="card__open" href="./?run=50736304010-1" data-open="features-board-components-emptystate--default" aria-label="Open features-board-components-emptystate--default">
+            <span class="card__thumb checker"><img loading="lazy" src="../actual/features-board-components-emptystate--default.png?run=50736304010-1" alt="features-board-components-emptystate--default"></span>
             <span class="card__badge"><span class="ball ball--passed" aria-hidden="true"></span></span>
           </a>
           <div class="card__meta">
@@ -196,7 +196,7 @@
       <button type="button" role="tab" data-view-mode="diff" aria-selected="false">Diff</button><button type="button" role="tab" data-view-mode="slide" aria-selected="false">Slide</button><button type="button" role="tab" data-view-mode="2up" aria-selected="false">2up</button><button type="button" role="tab" data-view-mode="blend" aria-selected="false">Blend</button><button type="button" role="tab" data-view-mode="toggle" aria-selected="false">Toggle</button>
     </nav>
   </div>
-  <script type="application/json" id="report-data">{"pathPrefix":"../","initialStory":"features-board-components-emptystate--default","items":[{"story":"features-board-components-emptystate--default","label":"features/board/components/EmptyState / Default","status":"passed","reason":"match","diffPixels":0,"diffRatio":0,"hasExpected":true,"hasActual":true,"hasDiff":false}]}</script>
+  <script type="application/json" id="report-data">{"pathPrefix":"../","runQuery":"?run=50736304010-1","initialStory":"features-board-components-emptystate--default","items":[{"story":"features-board-components-emptystate--default","label":"features/board/components/EmptyState / Default","status":"passed","reason":"match","diffPixels":0,"diffRatio":0,"hasExpected":true,"hasActual":true,"hasDiff":false}]}</script>
   <script>
     const data = JSON.parse(document.getElementById("report-data").textContent);
     const prefix = data.pathPrefix;
@@ -231,7 +231,7 @@
     let mode = "diff";
     let disposeStage = null;
 
-    const src = (kind, story) => prefix + kind + "/" + encodeURIComponent(story) + ".png";
+    const src = (kind, story) => prefix + kind + "/" + encodeURIComponent(story) + ".png" + data.runQuery;
 
     const image = (kind, item, overlay) => {
       const img = document.createElement("img");
