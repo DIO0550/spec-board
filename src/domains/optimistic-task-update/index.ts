@@ -1,3 +1,4 @@
+import type { NonEmptyArray } from "@/types/NonEmptyArray";
 import type { Task } from "@/types/task";
 import type { ValueOf } from "@/types/utility";
 import { arrayShallowEq } from "@/utils/array";
@@ -19,7 +20,7 @@ type TaskChanges = Readonly<Partial<Pick<Task, OptimisticField>>>;
 export type OptimisticTaskUpdate = {
   readonly snapshot: Task;
   readonly optimistic: Task;
-  readonly fields: readonly [OptimisticField, ...OptimisticField[]];
+  readonly fields: NonEmptyArray<OptimisticField>;
 };
 
 const hasFields = (
