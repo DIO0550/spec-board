@@ -1,0 +1,15 @@
+// 空でない読み取り専用の並び（`readonly [T, ...T[]]` / `readonly [T, T, ...T[]]`）を、
+// `src/types/NonEmptyArray.ts` / `src/types/TwoOrMoreArray.ts` を通さずに書き写した箇所を報告する。
+// 先頭と残りの要素型が違う並びは別の型なので見ない。
+language js
+
+or {
+  `readonly [$item, ...$item[]]`,
+  `readonly [$item, $item, ...$item[]]`
+} as $hit where {
+  not $filename <: r".*src/types/[^/]+\.ts",
+  register_diagnostic(
+    span=$hit,
+    message="空でない並びの型は `NonEmptyArray`（src/types/NonEmptyArray.ts）、2 件以上なら `TwoOrMoreArray`（src/types/TwoOrMoreArray.ts）を通してください（rules/coding.md「同じ処理が 2 箇所に現れたら共通化する」）。"
+  )
+}

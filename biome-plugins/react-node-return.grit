@@ -1,0 +1,147 @@
+// 描画の戻り値に書いた `ReactNode` を報告する（#1549）。規範は rules/coding.md「列挙した状態の網羅を型で
+// 強制する」に残したまま、関数は描画用と構文で言える形だけを見て、型に書いた関数（型のメソッド・呼び出し
+// シグネチャ・関数型）は描画かどうかを見ずに戻り値を見る。見る範囲と取りこぼしの仕様は
+// .github/scripts/biome-plugin-cases.sh の deny / pass / miss 行が持つ。
+language js
+
+pattern react_node_type() {
+  TsReferenceType() as $ref where { $ref <: r"(?:React\s*\.\s*)?ReactNode" }
+}
+
+pattern child_type() {
+  or {
+    react_node_type(),
+    TsReferenceType() as $ref where { $ref <: r"(?s)(?:React\s*\.\s*)?ReactElement(?:\s*<.*>)?" }
+  }
+}
+
+pattern type_container() {
+  or { TsObjectType(), TsTypeArguments(), TsArrayType(), TsTupleType() }
+}
+
+pattern at_top_level($type) {
+  contains $type until or { type_container(), TsFunctionType() }
+}
+
+pattern react_node_return_annotation() {
+  TsReturnTypeAnnotation() as $annotation where { $annotation <: at_top_level(type=react_node_type()) }
+}
+
+pattern function_like() {
+  or { JsFunctionDeclaration(), JsFunctionExportDefaultDeclaration(), TsDeclareFunctionDeclaration(), JsFunctionExpression(), JsArrowFunctionExpression(), JsMethodObjectMember() }
+}
+
+pattern nested_function($outer) {
+  or { function_like(), TsFunctionType() } as $nested where { not $nested <: $outer }
+}
+
+pattern signature_type() {
+  or { TsMethodSignatureTypeMember(), TsCallSignatureTypeMember(), TsFunctionType() }
+}
+
+pattern callable() {
+  or { function_like(), signature_type() }
+}
+
+// 引数の型の中のオブジェクト型・関数型に書いた注釈は、子要素を取る引数の注釈ではない。
+pattern parameter_type_boundary() {
+  or { TsObjectType(), TsFunctionType() }
+}
+
+// 自分の引数リストの直下だけを見る境界。引数の既定値に置いた関数の引数も見ない。
+pattern own_parameter_boundary() {
+  or { parameter_type_boundary(), function_like() }
+}
+
+// 引数の注釈の最上位に子要素の型を書いた引数リスト。$boundary で探索を止める位置を決める。
+pattern child_parameters($boundary) {
+  JsParameters() as $child_params where {
+    $child_params <: contains TsTypeAnnotation() as $param_type where { $param_type <: at_top_level(type=child_type()) } until $boundary
+  }
+}
+
+// 引数の最上位に子要素を取る関数・関数型は、JSX を組んでも名前が大文字でも、子要素を取り出す・加工するヘルパーとして外す。
+pattern child_element_helper($boundary) {
+  callable() as $callable where {
+    $callable <: contains child_parameters(boundary=$boundary) until or { TsObjectType(), nested_function(outer=$callable) }
+  }
+}
+
+// 引数の既定値に置いた関数の引数まで見て外す子要素ヘルパー。
+pattern wide_child_element_helper() {
+  child_element_helper(boundary=parameter_type_boundary())
+}
+
+pattern jsx_building_function() {
+  function_like() as $builder where {
+    $builder <: contains or { JsxElement(), JsxSelfClosingElement(), JsxFragment() } until nested_function(outer=$builder)
+  }
+}
+
+pattern capitalized_component() {
+  function_like() as $component where {
+    or {
+      $component <: r"(?s)function\s+[A-Z].*",
+      $component <: within JsVariableDeclarator() as $component_declarator where {
+        $component_declarator <: r"(?s)[A-Z].*",
+        $component_declarator <: contains $component until or { JsObjectExpression(), JsArrayExpression(), nested_function(outer=$component) }
+      }
+    }
+  }
+}
+
+// 大文字のコンポーネントは自分の引数リストの直下だけを見て外し、引数の既定値に置いた関数が子要素を取っても報告する。
+pattern rendering_function() {
+  function_like() as $fn where {
+    or {
+      and {
+        $fn <: capitalized_component(),
+        not $fn <: child_element_helper(boundary=own_parameter_boundary())
+      },
+      and {
+        $fn <: jsx_building_function(),
+        // 既定値の関数の引数まで見て外すのは、判定表の miss 行「既定値のアロー関数の引数に `ReactNode` を書いた描画関数」を残すため。
+        not $fn <: wide_child_element_helper()
+      }
+    }
+  }
+}
+
+// 型に書いた関数のうち、子要素ヘルパーでないもの。描画用かどうかは見ない。
+pattern checked_signature() {
+  signature_type() as $signature where { not $signature <: wide_child_element_helper() }
+}
+
+// 各枝の根元は節の種類で書き、描画かどうか・子要素ヘルパーかどうかの判定は `ReactNode` を書いた戻り値の候補にだけ掛ける。
+// 根元をパターン呼び出しにすると全ノードで評価され、関数から本体を探索する順にすると全関数に探索が掛かり、src の lint が数秒遅くなる。
+or {
+  TsReturnTypeAnnotation() as $hit where {
+    $hit <: react_node_return_annotation(),
+    $hit <: within or {
+      function_like() as $fn where {
+        // 引数の型の中・戻り値のオブジェクト型の中に書いたメソッドの戻り値は、その関数の戻り値ではない。
+        $fn <: contains $hit until or { nested_function(outer=$fn), JsParameters(), TsObjectType() },
+        $fn <: rendering_function()
+      },
+      or { TsMethodSignatureTypeMember(), TsCallSignatureTypeMember() } as $signature where {
+        $signature <: contains $hit until or { JsParameters(), TsObjectType() },
+        $signature <: checked_signature()
+      }
+    }
+  },
+  TsFunctionType() as $hit where {
+    // 戻り値の中の関数型は、その関数型自身の引数で子要素ヘルパーかどうかを見るので、外側からは降りない。
+    $hit <: contains react_node_type() until or { type_container(), JsParameters(), TsTypeParameters(), TsFunctionType() as $inner where { not $inner <: $hit } },
+    $hit <: checked_signature()
+  },
+  JsVariableDeclarator() as $typed_declarator where {
+    $typed_declarator <: contains TsTypeAnnotation() as $hit until JsInitializerClause(),
+    $hit <: r"(?s):\s*(?:React\s*\.\s*)?(?:FC|FunctionComponent|ComponentType)(?:<.*>)?",
+    $typed_declarator <: contains JsInitializerClause() as $initializer,
+    $initializer <: r"(?s)=\s*(.*)"($initial_value),
+    $initializer <: contains function_like() as $component,
+    $component <: $initial_value
+  }
+} where {
+  register_diagnostic(span=$hit, message="描画の戻り値を `ReactNode` と書かないでください。`ReactNode` は `undefined` を含むので、`switch` を `default` 無しで書いても枝の書き漏れが TS2366 にならず、網羅の強制が効きません。戻り値は `ReactElement`（何も出さない分岐があるなら `ReactElement | null`）と書いてください。関数を代入する変数を `FC` / `FunctionComponent` / `ComponentType` で注釈している場合は、注釈を外して関数に戻り値の型を書いてください（rules/coding.md「列挙した状態の網羅を型で強制する」）。")
+}

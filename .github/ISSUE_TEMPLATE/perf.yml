@@ -1,0 +1,73 @@
+name: 性能改善（基準と比べて遅さを直す）
+description: 操作の遅さを修正前後の同じ条件で計測し、数値で改善を確かめる作業
+labels:
+  - flow:perf
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: ゴール
+      description: どの操作の遅さが解消されれば終わりか
+    validations:
+      required: true
+  - type: textarea
+    id: completion
+    attributes:
+      label: 完了の確かめ方
+      description: 何をどう比較して改善を確かめるか。計画で暫定の基準値と狙う値を書き、修正に入る前の計測で比較用の基準値を固定する
+    validations:
+      required: true
+  - type: textarea
+    id: basis
+    attributes:
+      label: 拠り所
+      description: 遅さの報告、再現用のドキュメント、既存の計測など。無ければ「無し」と、決める必要があることを書く
+    validations:
+      required: true
+  - type: textarea
+    id: decision-scope
+    attributes:
+      label: 決めてよい範囲
+      description: 聞かずに決めてよいことと、必ず人に聞くこと。追加の指定が無ければ「既定に従う」と書く
+      placeholder: |
+        - 聞かずに決めてよい:
+        - 必ず聞く:
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      description: どの入力・操作・初期状態で遅さが出るか
+    validations:
+      required: true
+  - type: textarea
+    id: document-size
+    attributes:
+      label: ドキュメントの大きさ
+      description: ノード数など、負荷に効く規模。試料や生成手順があれば添える
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 計測環境
+      description: 実行先、OS、ブラウザまたはアプリの版など、再現に必要な条件
+    validations:
+      required: true
+  - type: textarea
+    id: metric
+    attributes:
+      label: 計測する指標
+      description: 何をどこからどこまで測り、どの単位で比べるか
+    validations:
+      required: true
+  - type: textarea
+    id: split
+    attributes:
+      label: 分割の判断
+      description: 分けるならその軸と理由、分けないならその理由を書く
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: スコープ外

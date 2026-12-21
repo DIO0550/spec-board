@@ -21,7 +21,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          fetch-depth: 1
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
@@ -46,16 +47,63 @@ jobs:
         run: pnpm lint
 
       - name: Test with coverage
-        run: pnpm test:coverage
+        run: >-
+          pnpm test:coverage
+          --reporter=default
+          --reporter=json
+          --outputFile=vitest-report.json
 
       - name: Upload coverage artifact
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: frontend-coverage
-          path: coverage/
+          path: |
+            coverage/
+            vitest-report.json
           if-no-files-found: ignore
           retention-days: 1
+
+  rules-check:
+    name: harness / pre-push / evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check hook installation and prerequisites
+        run: |
+          test "$(git config core.hooksPath)" = harness/githooks
+          test -x harness/githooks/pre-push
+          jq --version
+          python3 --version
+      - name: Pre-push checks and detector cases
+        run: pnpm check:harness
+      - name: Harness experiments
+        run: python3 -m unittest discover -s harness/evals
+      - name: Verify Storybook browser tools
+        run: |
+          node .github/scripts/verify-storybook-browser-cases.mjs
+          node --test .github/scripts/visual-parity-browser-cases.mjs
 
   coverage-comment:
     name: post coverage comment
@@ -67,56 +115,28 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      # レポート生成スクリプト(.github/scripts/)を使うため checkout する
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Download coverage artifact
         continue-on-error: true
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: frontend-coverage
-          path: coverage
+          path: ci-artifact
 
-      - name: Build coverage markdown
-        run: |
-          SUMMARY=coverage/coverage-summary.json
-          if [ ! -f "$SUMMARY" ]; then
-            {
-              echo '## Frontend Coverage (vitest)'
-              echo
-              echo '🔴 カバレッジサマリが取得できませんでした。'
-              echo
-              echo "Commit: \`${GITHUB_SHA:0:7}\`"
-            } > coverage.md
-            exit 0
-          fi
-          status_for() {
-            local pct=$1
-            if awk "BEGIN{exit !(${pct} >= 80)}"; then echo '🟢'
-            elif awk "BEGIN{exit !(${pct} >= 50)}"; then echo '🟡'
-            else echo '🔴'
-            fi
-          }
-          LINES=$(printf '%.2f' "$(jq -r '.total.lines.pct // 0' "$SUMMARY")")
-          STATEMENTS=$(printf '%.2f' "$(jq -r '.total.statements.pct // 0' "$SUMMARY")")
-          FUNCTIONS=$(printf '%.2f' "$(jq -r '.total.functions.pct // 0' "$SUMMARY")")
-          BRANCHES=$(printf '%.2f' "$(jq -r '.total.branches.pct // 0' "$SUMMARY")")
-          S_LINES=$(status_for "$LINES")
-          S_STMTS=$(status_for "$STATEMENTS")
-          S_FUNCS=$(status_for "$FUNCTIONS")
-          S_BRNCH=$(status_for "$BRANCHES")
-          {
-            echo '## Frontend Coverage (vitest)'
-            echo
-            echo "Commit: \`${GITHUB_SHA:0:7}\` — 凡例: 🟢 ≥80 / 🟡 50-79 / 🔴 <50"
-            echo
-            echo '| Status | Metric | Percentage |'
-            echo '| :---: | --- | ---: |'
-            echo "| ${S_LINES} | Lines | ${LINES}% |"
-            echo "| ${S_STMTS} | Statements | ${STATEMENTS}% |"
-            echo "| ${S_FUNCS} | Functions | ${FUNCTIONS}% |"
-            echo "| ${S_BRNCH} | Branches | ${BRANCHES}% |"
-          } > coverage.md
+      # カバレッジ合計 + ファイル別の不足箇所(未カバー行) + テスト実行時間を
+      # 1つの Markdown にまとめる。入力欠損時もフォールバック表示で続行する
+      - name: Build report markdown
+        run: node .github/scripts/build-frontend-report.mjs ci-artifact > coverage.md
 
-      - name: Post coverage comment
-        continue-on-error: true
+      # レポートの投稿はチェックではないので、3 回とも失敗(exit 1)しただけでは赤にしない。
+      # exit 1 が何を含むかは `upsert-sticky-comment.sh` の「終了コード」
+      - name: Post report comment
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -125,12 +145,10 @@ jobs:
             echo "coverage.md not found; skipping"
             exit 0
           fi
-          MARKER="<!-- sticky-comment: frontend-coverage -->"
-          BODY=$(printf '%s\n%s' "$MARKER" "$(cat coverage.md)")
-          EXISTING=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-            --jq "[.[] | select(.body | startswith(\"$MARKER\"))][0].id // empty")
-          if [ -n "$EXISTING" ]; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${EXISTING}" -f body="$BODY"
-          else
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -f body="$BODY"
-          fi
+          bash .github/scripts/upsert-sticky-comment.sh \
+            --marker '<!-- sticky-comment: frontend-coverage -->' \
+            --body-file coverage.md --if-missing post || {
+            status=$?
+            [ "$status" = 1 ] || exit "$status"
+            echo '::warning::カバレッジのレポートを PR に貼れなかった(3 回とも失敗)'
+          }

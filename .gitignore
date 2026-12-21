@@ -197,7 +197,7 @@ tasks*
 !src/components/TaskSelect/
 !src/components/TaskSelect/**
 .specs
-plugin-workspace/
+/plugin-workspace/
 *.local.*
 
 # Storybook
@@ -206,3 +206,7 @@ visual-actual/
 visual-baseline/
 visual-report/
 .codex/skills
+
+vitest-report.json
+__pycache__/
+.claude/plugin-workspace/

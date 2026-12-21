@@ -2,12 +2,19 @@ name: Storybook Visual Regression
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, closed]
+    # labeled / unlabeled も受けるのは、意図した差分の承認をラベルで行うため。
+    # ラベルの付け外しでチェックを green / red へ切り替えられるようにする。
+    types: [opened, reopened, synchronize, closed, labeled, unlabeled]
+
+env:
+  # ラベル付与前に提示した画像差分と一致する間だけ承認を引き継ぐ。
+  VISUAL_APPROVAL_LABEL: visual-approved
 
 permissions:
   contents: write
   pull-requests: write
   issues: write
+  # 取り残されたリビジョンの再デプロイ要求にだけ使う(#109)
   pages: write
 
 concurrency:
@@ -16,28 +23,50 @@ concurrency:
 
 jobs:
   visual-regression:
+    # ラベルの付け外しは承認ラベルのときだけ走らせる。全ラベルで再実行すると、
+    # 無関係なラベルを付けるたびに撮影からやり直して数分待たされるため。
+    #
+    # ここだけ `env.VISUAL_APPROVAL_LABEL` ではなく綴りを直接書いている。
+    # job レベルの `if` は env コンテキストを読めず、参照すると常に空文字と
+    # 比較されて承認ラベルでの再実行が起きなくなるため(GitHub の式の制約)。
+    if: >-
+      (github.event.action != 'labeled' && github.event.action != 'unlabeled')
+      || github.event.label.name == 'visual-approved'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
+      # 置くか消すかの判定と理由は .github/scripts/select-pr-pages-treatment.sh の冒頭
+      - name: Decide Storybook gh-pages treatment
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          treatment="$(bash .github/scripts/select-pr-pages-treatment.sh)"
+          echo "treatment=$treatment" >> "$GITHUB_OUTPUT"
+
       - name: Setup pnpm
-        if: github.event.action != 'closed'
+        if: steps.pages.outputs.treatment == 'publish'
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
       - name: Setup Node.js
-        if: github.event.action != 'closed'
+        if: steps.pages.outputs.treatment == 'publish'
         uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        if: github.event.action != 'closed'
+        if: steps.pages.outputs.treatment == 'publish'
         run: pnpm install --frozen-lockfile
 
       - name: Verify odiff binary
-        if: github.event.action != 'closed'
+        if: steps.pages.outputs.treatment == 'publish'
         run: |
           node --input-type=module <<'NODE'
           import { writeFileSync, rmSync } from "node:fs";
@@ -65,7 +94,7 @@ jobs:
       # ubuntu-24.04 ランナーには CJK フォントが無く、日本語が豆腐(□)で描画される。
       # 豆腐は「差分なし」で baseline に焼き付いてしまうため、撮影前に必ず導入する。
       - name: Install Japanese fonts
-        if: github.event.action != 'closed'
+        if: steps.pages.outputs.treatment == 'publish'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends fonts-noto-cjk
@@ -73,36 +102,34 @@ jobs:
           fc-list :lang=ja family
 
       - name: Build Storybook
-        if: github.event.action != 'closed'
+        if: steps.pages.outputs.treatment == 'publish'
         run: pnpm build-storybook
 
+      # 取得の失敗を初回と取り違えると全ストーリーが New になって緑になるので、分けて落とす。
       - name: Fetch visual baseline
-        if: github.event.action != 'closed'
-        run: |
-          mkdir -p visual-baseline
-          if git fetch origin +gh-pages:refs/remotes/origin/gh-pages 2>/dev/null; then
-            git checkout origin/gh-pages -- visual-baseline 2>/dev/null || true
-          fi
+        if: steps.pages.outputs.treatment == 'publish'
+        run: bash .github/scripts/fetch-visual-baseline.sh visual-baseline
 
       - name: Capture Storybook screenshots
-        if: github.event.action != 'closed'
+        if: steps.pages.outputs.treatment == 'publish'
         run: pnpm visual:capture -- --storybook-dir storybook-static --out visual-actual
 
       - name: Compare screenshots
-        if: github.event.action != 'closed'
+        if: steps.pages.outputs.treatment == 'publish'
         id: compare
-        continue-on-error: true
         run: >-
           pnpm visual:compare --
           --expected visual-baseline
           --actual visual-actual
           --out visual-report
           --max-diff-ratio 0.002
+          --report-only true
+          --pr ${{ github.event.pull_request.number }}
           --report-version ${{ github.event.pull_request.head.sha }}
 
       - name: Verify visual report UI
         id: verify-report
-        if: always() && github.event.action != 'closed'
+        if: steps.pages.outputs.treatment == 'publish'
         env:
           REPORT_VERSION: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -118,6 +145,7 @@ jobs:
           node -e 'const summary = require("./visual-report/summary.json"); if (summary.reportVersion !== process.env.REPORT_VERSION) process.exit(1)'
           # Changed / New / Deleted / Passed の集計がコメント生成の前提になる。
           node -e 'const summary = require("./visual-report/summary.json"); for (const key of ["changed", "new", "deleted", "passed"]) if (typeof summary[key] !== "number") process.exit(1)'
+          echo "changed=$(jq -r '.changed' visual-report/summary.json)" >> "$GITHUB_OUTPUT"
           RESULTS=$(node -e 'console.log(require("./visual-report/summary.json").results.length)')
           if [ "$RESULTS" -gt 0 ]; then
             grep -Fq 'id="story-navigation"' visual-report/index.html
@@ -126,7 +154,7 @@ jobs:
           fi
 
       - name: Upload visual report
-        if: always() && github.event.action != 'closed'
+        if: always() && steps.pages.outputs.treatment == 'publish'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: storybook-visual-report
@@ -136,21 +164,35 @@ jobs:
 
       - name: Publish visual report to gh-pages
         id: publish-report
-        if: github.event.action == 'closed' || steps.verify-report.outcome == 'success'
+        if: steps.pages.outputs.treatment == 'remove' || steps.verify-report.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          CLOSED: ${{ github.event.action == 'closed' }}
+          REMOVE: ${{ steps.pages.outputs.treatment == 'remove' }}
           VISUAL_REPORT_DIR: visual-report
+          PR_ACTION: ${{ github.event.action }}
           REPORT_VERSION: ${{ github.event.pull_request.head.sha }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          if [ "$CLOSED" = "true" ]; then ACTION=removed; else ACTION=updated; fi
+          if [ "$REMOVE" = "true" ]; then ACTION=removed; else ACTION=updated; fi
+
+          PUBLIC_SUMMARY="https://${GITHUB_REPOSITORY%%/*}.github.io/${GITHUB_REPOSITORY#*/}/visual-regression/pr-${PR}/summary.json"
+          # 公開後にコメント更新が途切れた場合、ラベルを付けた人が見た版とコメントが食い違う。
+          # 上書き前に配信中の版を控える。取得できなければ今回のレポートで再承認を求める。
+          mkdir -p "$RUNNER_TEMP/visual-evidence"
+          is_human_approval() {
+            [ "$PR_ACTION" = labeled ] || return 1
+            [ "$GITHUB_RUN_ATTEMPT" = 1 ] || return 1
+            jq -e '.sender.type == "User" and (.sender.id | type == "number")' "$GITHUB_EVENT_PATH" >/dev/null
+          }
+          if is_human_approval; then
+            previous="$RUNNER_TEMP/visual-evidence/published.json"
+            curl --fail --silent --show-error --max-time 20 "$PUBLIC_SUMMARY?before=$GITHUB_RUN_ID" -o "$previous" || rm -f "$previous"
+          fi
 
           success=false
-          pushed=false
           for attempt in 1 2 3 4 5; do
             git worktree remove --force /tmp/gh-pages 2>/dev/null || true
             git branch -D gh-pages 2>/dev/null || true
@@ -166,7 +208,7 @@ jobs:
             cd /tmp/gh-pages
 
             rm -rf "visual-regression/pr-$PR"
-            if [ "$CLOSED" != "true" ]; then
+            if [ "$REMOVE" != "true" ]; then
               mkdir -p "visual-regression/pr-$PR"
               cp -r "$GITHUB_WORKSPACE/$VISUAL_REPORT_DIR/." "visual-regression/pr-$PR/"
               node -e 'const summary = require(`./visual-regression/pr-${process.env.PR}/summary.json`); if (summary.reportVersion !== process.env.REPORT_VERSION) process.exit(1)'
@@ -182,7 +224,6 @@ jobs:
 
             if git push origin HEAD:gh-pages; then
               success=true
-              pushed=true
               break
             fi
             echo "push failed (attempt $attempt), retrying..."
@@ -191,84 +232,114 @@ jobs:
           done
           [ "$success" = "true" ]
 
-          if [ "$pushed" = "true" ]; then
-            build_ok=false
-            for attempt in 1 2 3; do
-              if out=$(gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds" 2>&1); then
-                build_ok=true
-                break
+          # gh-pages への push だけで Pages のビルドは走る。ここで
+          # `POST /pages/builds` を足すと 1 コミットにつきデプロイが 2 本になり、
+          # 同時に 1 つしか走れない Pages でキューが詰まって、片方が
+          # `deployment_queued` のまま 10 分でタイムアウトする(#109)。
+          #
+          # 公開の確認は push の有無で分岐させない。再実行などで push すべき差分が
+          # 無かったときも、レポートが実際に配信されていることを確かめる
+          # (見えていないのに緑になる状態を作らない)。
+          #
+          # 待ち時間を 10 分取るのは、キューに入ったデプロイが実測で 10 分 42 秒
+          # かかったため。5 分では配信されているのに失敗と判定してしまう(#109)。
+          is_current_publication() {
+            local url="$PUBLIC_SUMMARY?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT&poll=$1"
+            local published="$RUNNER_TEMP/published-visual-summary.json"
+            curl --fail --silent --show-error "$url" -o "$published" && cmp -s "$published" "$GITHUB_WORKSPACE/$VISUAL_REPORT_DIR/summary.json"
+          }
+          wait_for_publication() {
+            for attempt in $(seq 1 120); do
+              if is_current_publication "$attempt"; then
+                return 0
               fi
-              echo "$out"
-              if echo "$out" | grep -Eq "HTTP (404|409)"; then
-                echo "Pages build request is unavailable or already in progress; waiting for the public revision instead"
-                build_ok=true
-                break
-              fi
-              echo "Pages build request failed (attempt $attempt), retrying..."
-              sleep $((attempt * 2))
+              echo "Waiting for Pages report revision $REPORT_VERSION (attempt $attempt)..."
+              sleep 5
             done
-            [ "$build_ok" = "true" ]
+            return 1
+          }
 
-            if [ "$CLOSED" != "true" ]; then
-              OWNER="${GITHUB_REPOSITORY%%/*}"
-              REPO_NAME="${GITHUB_REPOSITORY#*/}"
-              PUBLIC_SUMMARY="https://${OWNER}.github.io/${REPO_NAME}/visual-regression/pr-${PR}/summary.json?revision=${REPORT_VERSION}"
-              published=false
-              for attempt in $(seq 1 60); do
-                if curl --fail --silent --show-error "$PUBLIC_SUMMARY" -o /tmp/published-visual-summary.json \
-                  && node -e 'const summary = require("/tmp/published-visual-summary.json"); if (summary.reportVersion !== process.env.REPORT_VERSION) process.exit(1)'; then
-                  published=true
-                  break
-                fi
-                echo "Waiting for Pages report revision $REPORT_VERSION (attempt $attempt)..."
-                sleep 5
-              done
-              [ "$published" = "true" ]
+          if [ "$REMOVE" != "true" ]; then
+            # 通常は push が起こしたビルドで配信される。
+            # ただし短い間隔で 2 回 push すると、後の push のツリーが
+            # デプロイされないまま終わることがある(#110 で実際に発生。
+            # プレビューの push と VRT の push が 1 分差で並び、
+            # デプロイはプレビュー側のツリーだけを配信して完了した)。
+            # その取り残しからは自力で復帰できないので、配信されていないときに
+            # 限りビルドを 1 本だけ要求する。push 済みの分と二重にはならない。
+            if ! wait_for_publication; then
+              echo "revision is still not published; requesting a Pages build"
+              # 既にビルド中(409)なら要求は通らないが、待つこと自体は正しいので続ける
+              gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds" \
+                || echo "build request was rejected; waiting for the running build instead"
+              wait_for_publication
             fi
           fi
 
-      - name: Comment visual report
-        if: always() && github.event.action != 'closed'
+      # 承認ラベルはリポジトリに実在しないと PR へ付けられない。差分が出て初めて
+      # 要るものなので、案内を出す直前にこの場で用意する(既にあれば何もしない)。
+      - name: Ensure visual approval label exists
+        if: steps.pages.outputs.treatment == 'publish' && steps.verify-report.outputs.changed != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create "$VISUAL_APPROVAL_LABEL" \
+            --description "Storybook の視覚差分をレビュー済みとして承認する" \
+            --color BFD4F2 \
+            || echo "ラベルは既にあるので作らない"
+
+      - name: Comment visual report and check approval
+        if: ${{ !cancelled() && steps.pages.outputs.treatment == 'publish' }}
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+          REPORT_VERSION: ${{ github.event.pull_request.head.sha }}
           COMPARE_OUTCOME: ${{ steps.compare.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify-report.outcome }}
           PUBLISH_OUTCOME: ${{ steps.publish-report.outcome }}
         run: |
-          MARKER="<!-- sticky-comment: storybook-visual-regression -->"
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
           OWNER="${GITHUB_REPOSITORY%%/*}"
           PREVIEW_URL="https://${OWNER}.github.io/${REPO_NAME}/pr-preview/pr-${PR_NUMBER}/"
-          REPORT_URL="https://${OWNER}.github.io/${REPO_NAME}/visual-regression/pr-${PR_NUMBER}/?revision=${{ github.event.pull_request.head.sha }}"
+          REPORT_URL="https://${OWNER}.github.io/${REPO_NAME}/visual-regression/pr-${PR_NUMBER}/?revision=$REPORT_VERSION&run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           SUMMARY="visual-report/summary.json"
-          BODY_FILE=visual-comment.md
+          BODY_FILE="$RUNNER_TEMP/visual-comment.md"
+          evidence="$RUNNER_TEMP/visual-evidence"
+          verdict=1
+          export VISUAL_COMMENT_MARKER='<!-- sticky-comment: storybook-visual-regression -->'
+          export VISUAL_COMMENT_AUTHOR='github-actions[bot]'
 
-          if [ "$PUBLISH_OUTCOME" = "success" ] && [ -f "$SUMMARY" ]; then
+          is_report_published() {
+            [ "$PUBLISH_OUTCOME" = "success" ] && [ -f "$SUMMARY" ]
+          }
+          if is_report_published; then
             COUNTS=$(node -e 'const s = require("./visual-report/summary.json"); console.log(s.changed, s.new, s.deleted, s.passed)')
             set -- $COUNTS
             if [ "$1" -gt 0 ]; then
-              HEADLINE="差分が見つかりました。"
-            else
-              HEADLINE="差分はありませんでした。"
+              for endpoint in comments events labels; do
+                path="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/$endpoint?per_page=100"
+                # 途中のページで失敗したら部分的な応答から承認を復元しない。
+                gh api --paginate "$path" | jq -sce 'add | arrays' >"$evidence/$endpoint.json" || rm -f "$evidence/$endpoint.json"
+              done
             fi
+            verdict=0
+            node .github/scripts/check-visual-approval.mjs visual-report "$evidence" >"$evidence/result.md" || verdict=$?
             {
-              echo "$MARKER"
               echo "## Storybook visual regression"
               echo ""
-              echo "$HEADLINE"
+              cat "$evidence/result.md"
               echo ""
               # 玉の色はレポート画面の分類アイコンと揃えてある。
               echo "| 🔴 Changed | ⚪ New | ⚫ Deleted | 🔵 Passed |"
               echo "| ---: | ---: | ---: | ---: |"
               echo "| $1 | $2 | $3 | $4 |"
               echo ""
-              echo "- [VRT](${REPORT_URL})"
+              echo "- [VRT](${REPORT_URL}) — ${REPORT_VERSION}"
             } > "$BODY_FILE"
           else
             {
-              echo "$MARKER"
               echo "## Storybook visual regression"
               echo ""
               if [ -f "$SUMMARY" ]; then
@@ -287,14 +358,7 @@ jobs:
             echo "- [Storybook](${PREVIEW_URL})"
           } >> "$BODY_FILE"
 
-          COMMENT_ID=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-            --jq "[.[] | select(.body | startswith(\"$MARKER\"))][0].id // empty")
-          if [ -n "$COMMENT_ID" ]; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}" --field body=@"$BODY_FILE"
-          else
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --field body=@"$BODY_FILE"
-          fi
-
-      - name: Fail on visual differences
-        if: github.event.action != 'closed' && steps.compare.outcome != 'success'
-        run: exit 1
+          bash .github/scripts/upsert-sticky-comment.sh \
+            --marker "$VISUAL_COMMENT_MARKER" --author "$VISUAL_COMMENT_AUTHOR" \
+            --body-file "$BODY_FILE" --if-missing post
+          exit "$verdict"
