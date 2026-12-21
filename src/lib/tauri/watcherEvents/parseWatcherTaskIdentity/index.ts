@@ -1,4 +1,5 @@
 import type { TaskFilePath } from "@/types/task";
+import { isString } from "@/utils/json";
 
 type WatcherTaskIdentity = {
   readonly id: string;
@@ -15,7 +16,7 @@ export const parseWatcherTaskIdentity = (task: {
   readonly filePath?: unknown;
 }): WatcherTaskIdentity | null => {
   const { id, filePath } = task;
-  if (typeof id !== "string" || typeof filePath !== "string") {
+  if (!isString(id) || !isString(filePath)) {
     return null;
   }
   return { id, filePath: filePath as TaskFilePath };

@@ -87,9 +87,15 @@ test.each([
   expect(parseWatcherEnvelope(eventName, { ...outer, payload })).toBeNull();
 });
 
-test("未知の event 名は null になる", () => {
+test.each([
+  "watcher-something-new",
+  "toString",
+  "constructor",
+  "__proto__",
+  "hasOwnProperty",
+])("未定義のイベント名 %s は null になる", (eventName) => {
   expect(
-    parseWatcherEnvelope("watcher-something-new", {
+    parseWatcherEnvelope(eventName, {
       ...outer,
       payload: { filePath: "tasks/a.md" },
     }),

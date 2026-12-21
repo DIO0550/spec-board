@@ -1,6 +1,13 @@
 import { WatcherDiagnostic } from "@/domains/watcher-diagnostic";
 import type { WatcherProjectKey } from "@/domains/watcher-session";
 import type { TaskPayload } from "@/types/task";
+import {
+  isBoolean,
+  isFiniteNumber,
+  isJsonObject,
+  isString,
+  type JsonObject,
+} from "@/utils/json";
 import { parseWatcherTaskIdentity } from "../parseWatcherTaskIdentity";
 import type { WatcherEnvelope, WatcherPayload } from "../types";
 
@@ -13,32 +20,6 @@ export const WATCHER_EVENT_NAMES = [
   "watcher-diagnostic",
 ] as const;
 
-type RawRecord = Record<string, unknown>;
-
-/**
- * 素の JSON オブジェクトかを判定する。配列と null を除外する。
- * @param value 判定対象
- * @returns プレーンなレコードなら true
- */
-const isRecord = (value: unknown): value is RawRecord =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/**
- * 文字列フィールドを取り出す。
- * @param value 判定対象
- * @returns 文字列ならその値、そうでなければ undefined
- */
-const asString = (value: unknown): string | undefined =>
-  typeof value === "string" ? value : undefined;
-
-/**
- * 有限数フィールドを取り出す。NaN / Infinity は順序判定に使えないため弾く。
- * @param value 判定対象
- * @returns 有限数ならその値、そうでなければ undefined
- */
-const asNumber = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isFinite(value) ? value : undefined;
-
 /**
  * upsert 系 payload をパースする。
  * @param kind 判別子（created / updated）
@@ -47,9 +28,9 @@ const asNumber = (value: unknown): number | undefined =>
  */
 const parseTaskPayload = (
   kind: "task-created" | "task-updated",
-  raw: RawRecord,
+  raw: JsonObject,
 ): WatcherPayload | null => {
-  if (!isRecord(raw.task)) {
+  if (!isJsonObject(raw.task)) {
     return null;
   }
   if (parseWatcherTaskIdentity(raw.task) === null) {
@@ -63,9 +44,9 @@ const parseTaskPayload = (
  * @param raw 未検証の payload
  * @returns 判別子付き payload。filePath が無ければ null
  */
-const parseDeletedPayload = (raw: RawRecord): WatcherPayload | null => {
-  const filePath = asString(raw.filePath);
-  if (filePath === undefined) {
+const parseDeletedPayload = (raw: JsonObject): WatcherPayload | null => {
+  const { filePath } = raw;
+  if (!isString(filePath)) {
     return null;
   }
   return { kind: "task-deleted", filePath };
@@ -76,7 +57,7 @@ const parseDeletedPayload = (raw: RawRecord): WatcherPayload | null => {
  * @param raw 未検証の payload
  * @returns 判別子付き payload。既知の reason でなければ null
  */
-const parseResyncPayload = (raw: RawRecord): WatcherPayload | null => {
+const parseResyncPayload = (raw: JsonObject): WatcherPayload | null => {
   if (raw.reason !== "rescan") {
     return null;
   }
@@ -88,15 +69,12 @@ const parseResyncPayload = (raw: RawRecord): WatcherPayload | null => {
  * @param raw 未検証の payload
  * @returns 判別子付き payload。code / message が無ければ null
  */
-const parseDiagnosticPayload = (raw: RawRecord): WatcherPayload | null => {
-  const code = asString(raw.code);
-  const message = asString(raw.message);
-  if (code === undefined || message === undefined) {
+const parseDiagnosticPayload = (raw: JsonObject): WatcherPayload | null => {
+  const { code, message } = raw;
+  if (!isString(code) || !isString(message)) {
     return null;
   }
-  const paths = Array.isArray(raw.paths)
-    ? raw.paths.filter((path): path is string => typeof path === "string")
-    : [];
+  const paths = Array.isArray(raw.paths) ? raw.paths.filter(isString) : [];
   return {
     kind: "diagnostic",
     code: WatcherDiagnostic.normalizeCode(code),
@@ -107,7 +85,7 @@ const parseDiagnosticPayload = (raw: RawRecord): WatcherPayload | null => {
 
 const PAYLOAD_PARSERS: Record<
   (typeof WATCHER_EVENT_NAMES)[number],
-  (raw: RawRecord) => WatcherPayload | null
+  (raw: JsonObject) => WatcherPayload | null
 > = {
   "task-created": (raw) => parseTaskPayload("task-created", raw),
   "task-updated": (raw) => parseTaskPayload("task-updated", raw),
@@ -129,31 +107,30 @@ export const parseWatcherEnvelope = (
   eventName: string,
   raw: unknown,
 ): WatcherEnvelope | null => {
-  const parsePayload =
-    PAYLOAD_PARSERS[eventName as (typeof WATCHER_EVENT_NAMES)[number]];
-  if (parsePayload === undefined) {
+  const knownName = WATCHER_EVENT_NAMES.find((name) => name === eventName);
+  if (knownName === undefined || !isJsonObject(raw)) {
     return null;
   }
-  if (!isRecord(raw)) {
-    return null;
-  }
-  const projectKey = asString(raw.projectKey);
-  const generation = asNumber(raw.generation);
-  const revision = asNumber(raw.revision);
-  const eventSeq = asNumber(raw.eventSeq);
-  const changeId = asString(raw.changeId);
+  const {
+    projectKey,
+    generation,
+    revision,
+    eventSeq,
+    changeId,
+    cacheMutating,
+  } = raw;
   if (
-    projectKey === undefined ||
-    generation === undefined ||
-    revision === undefined ||
-    eventSeq === undefined ||
-    changeId === undefined ||
-    typeof raw.cacheMutating !== "boolean" ||
-    !isRecord(raw.payload)
+    !isString(projectKey) ||
+    !isFiniteNumber(generation) ||
+    !isFiniteNumber(revision) ||
+    !isFiniteNumber(eventSeq) ||
+    !isString(changeId) ||
+    !isBoolean(cacheMutating) ||
+    !isJsonObject(raw.payload)
   ) {
     return null;
   }
-  const payload = parsePayload(raw.payload);
+  const payload = PAYLOAD_PARSERS[knownName](raw.payload);
   if (payload === null) {
     return null;
   }
@@ -161,7 +138,7 @@ export const parseWatcherEnvelope = (
     projectKey: projectKey as WatcherProjectKey,
     generation,
     revision,
-    cacheMutating: raw.cacheMutating,
+    cacheMutating,
     eventSeq,
     changeId,
     payload,
