@@ -122,6 +122,24 @@ beforeEach(() => {
 
 // === 正常系: 楽観 dispatch ===
 
+test("現在と同じステータスを明示した場合も保存開始前に仮反映する", async () => {
+  const taskA = makeTask({ status: "Done" });
+  const harness = setupLoaded(makeData([taskA]));
+  updateTaskMock.mockImplementationOnce(async () => {
+    expect(harness.actions).toMatchObject([
+      { type: "task-updated", task: { status: "Done" } },
+    ]);
+    return Result.ok(taskA);
+  });
+
+  await updateTaskAction(harness.deps, {
+    filePath: taskA.filePath,
+    status: "Done",
+  });
+
+  expect(updateTaskMock).toHaveBeenCalledOnce();
+});
+
 test("status 変更で楽観 dispatch が IPC await 前に発火する", async () => {
   const taskA = makeTask({ filePath: taskFilePathFixture("tasks/a.md"), status: "Todo" });
   const harness = setupLoaded(makeData([taskA]));
@@ -257,6 +275,19 @@ test("labels 変更も楽観反映される", async () => {
 });
 
 // === 境界値 ===
+
+test("プロジェクトを開く前のタスク更新は not-loaded を返す", async () => {
+  const harness = setupIdle();
+  const result = await updateTaskAction(harness.deps, {
+    filePath: taskFilePathFixture("tasks/a.md"),
+    status: "Done",
+  });
+
+  expect(result).toMatchObject({
+    ok: false,
+    error: { kind: "invalid-state", reason: "not-loaded" },
+  });
+});
 
 test("currentTask が見つからない場合 invalid-state Err、dispatch なし", async () => {
   const harness = setupLoaded(makeData([makeTask({ filePath: taskFilePathFixture("tasks/a.md") })]));
@@ -397,6 +428,52 @@ const failUpdateAfter = (applyExternalChange: () => void): void => {
     return Result.err(new TauriError("IO_ERROR", "io"));
   });
 };
+
+test("タイトル変更と本文の空文字への変更を仮反映し、保存失敗時には両方を戻す", async () => {
+  const taskA = makeTask({ title: "元のタイトル", body: "元の本文" });
+  const harness = setupLoaded(makeData([taskA]));
+  const changes = { title: "新しいタイトル", body: "" };
+  failUpdateAfter(() => {
+    expect(currentTasks(harness)[0]).toMatchObject(changes);
+  });
+
+  const result = await updateTaskAction(harness.deps, {
+    filePath: taskA.filePath,
+    ...changes,
+  });
+
+  expect(result.ok).toBe(false);
+  expect(currentTasks(harness)[0]).toMatchObject({
+    title: "元のタイトル",
+    body: "元の本文",
+  });
+});
+
+test("継承したステータスと親・マイルストーン・下書きは仮反映せず、保存失敗時も外部のタイトル変更だけを残す", async () => {
+  const taskA = makeTask({});
+  const harness = setupLoaded(makeData([taskA]));
+  const params = {
+    __proto__: { status: "Done" },
+    filePath: taskA.filePath,
+    parent: taskFilePathFixture("tasks/parent.md"),
+    milestone: "v1",
+    draft: true,
+  };
+  failUpdateAfter(() => {
+    expect(harness.actions).toHaveLength(0);
+    harness.deps.dispatch({
+      type: "task-updated",
+      originalFilePath: taskA.filePath,
+      task: { ...taskA, title: "外部のタイトル" },
+    });
+  });
+
+  const result = await updateTaskAction(harness.deps, params);
+
+  expect(result.ok).toBe(false);
+  expect(harness.actions).toHaveLength(1);
+  expect(currentTasks(harness)[0].title).toBe("外部のタイトル");
+});
 
 test("5 項目の保存失敗時、外部で変更されたタイトルを残し、同じ並びの別配列になったラベルを含む残りの 4 項目を戻す", async () => {
   const taskA = makeTask({ labels: ["a"], body: "元の本文" });
