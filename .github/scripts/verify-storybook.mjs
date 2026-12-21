@@ -199,10 +199,15 @@ async function inspectElement(selector, action, pressedAt = null) {
       return { kind: "not-editable" };
     }
     element.focus();
+    // select() 自体がフォーカスを取り戻すブラウザでも、元の移動を見逃さない。
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (!document.hasFocus() || document.activeElement !== element) {
+      return { kind: "not-focused" };
+    }
     element.select();
     // focus のハンドラーがマイクロタスクで入力先を変えることがある。
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    if (document.activeElement !== element) {
+    if (!document.hasFocus() || document.activeElement !== element) {
       return { kind: "not-focused" };
     }
     return { kind: "visible" };
@@ -369,6 +374,9 @@ function createBrowserDriver(cdp, out) {
 
 async function inspectInBrowser({ origin, story, viewport = Viewport }, debuggerOrigin, inspect) {
   return withChromeTab(debuggerOrigin, async (cdp) => {
+    // headless Chrome の背面タブでは activeElement だけが変わり、focus が届かないことがある。
+    await cdp.send("Page.bringToFront");
+    await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await setCaptureViewport(cdp, viewport);
     const iframe = new URL("/iframe.html", origin);
     iframe.search = new URLSearchParams({ id: story.id, viewMode: "story" });

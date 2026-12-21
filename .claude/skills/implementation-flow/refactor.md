@@ -10,11 +10,11 @@
 
 ```bash
 git diff <第 1 工程のコミット> HEAD -- \
-  ':(glob)**/__tests__/**' ':(glob)**/*_test.rs' ':(glob)**/test_support.rs' \
+  ':(glob)**/__tests__/**' ':(glob)**/*_test.rs' ':(glob)**/*_tests.rs' ':(glob)**/*_test_support.rs' ':(glob)**/test_support.rs' \
   ':(glob)**/*-cases.sh' ':(glob)**/*-cases.mjs' ':(glob)**/cases-fixtures.sh' ':(glob)**/cases-report.sh' \
   src/test-fixtures/ ':(glob)**/*.stories.tsx' ':(glob)**/__stories__/**'
 git diff -U0 <第 1 工程のコミット> HEAD -- src-tauri .github/workflows vite.config.ts harness/githooks/pre-push \
-  | grep -E '^-.*(mod [a-z0-9_]+_test;|mod test_support;|-cases\.(sh|mjs)|setupFiles)'
+  | grep -E '^-.*(mod [a-z0-9_]+_tests?;|mod ([a-z0-9_]+_)?test_support;|-cases\.(sh|mjs)|setupFiles)'
 ```
 
 書き換えない範囲で**しないこと**:

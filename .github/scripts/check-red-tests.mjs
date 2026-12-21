@@ -44,6 +44,9 @@ function readRecord(body) {
 const TestPaths = [
   ":(glob)**/__tests__/**",
   ":(glob)**/*_test.rs",
+  ":(glob)**/*_tests.rs",
+  ":(glob)**/*_test_support.rs",
+  ":(glob)src/test-fixtures/**",
   ":(glob)**/test_support.rs",
   ":(glob)**/*-cases.sh",
   ":(glob)**/*-cases.mjs",
@@ -172,7 +175,7 @@ async function shellCalls(text) {
 async function isIndependentAddition(path, range) {
   const before = git("cat-file", "blob", `${range.sha}:${path}`);
   const after = git("cat-file", "blob", `${range.head}:${path}`);
-  if (path.endsWith("_test.rs")) {
+  if (/_tests?\.rs$/.test(path)) {
     return onlyNewTests(rustItems(before), rustItems(after));
   }
   if (path.endsWith("-cases.sh")) {
@@ -208,9 +211,9 @@ async function checkFiles(range, bugfix) {
 // 登録行そのものが残っていても、直前の条件属性でコンパイル対象から外れる。
 function rustRegistrations(source) {
   const code = source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, " ");
-  const declaration = /((?:#\s*\[[^\]]*\]\s*)*)\bmod\s+(\w+_test|test_support)\s*;/g;
+  const declaration = /((?:#\s*\[[^\]]*\]\s*)*)\bmod\s+(\w+_tests?|(?:\w+_)?test_support)\s*;/g;
   return Array.from(code.matchAll(declaration), ([, attributes, name]) => {
-    const conditions = attributes.match(/#\s*\[\s*cfg(?:_attr)?\s*\([^\]]*\]/g) ?? [];
+    const conditions = attributes.match(/#\s*\[\s*(?:cfg(?:_attr)?\s*\(|path\s*=)[^\]]*\]/g) ?? [];
     return JSON.stringify([name, conditions]);
   });
 }
@@ -230,10 +233,10 @@ function checkWiring({ sha, head }) {
     const modifiedRust = changes[index] === "M" && path.endsWith(".rs");
     const conditionsChanged = modifiedRust && changesRustConditions(path, { sha, head });
     if (conditionsChanged) {
-      deny(JSON.stringify(path) + " で Rust テストの登録条件が変わりました。", "第 1 工程の mod と cfg / cfg_attr を復元してください。");
+      deny(JSON.stringify(path) + " で Rust テストの登録条件が変わりました。", "第 1 工程の mod と path / cfg / cfg_attr を復元してください。");
     }
     const diff = git("--literal-pathspecs", "diff", "--no-renames", "-U0", sha, head, "--", path);
-    if (/^-.*(mod [a-z0-9_]+_test;|mod test_support;|-cases\.(sh|mjs)|setupFiles)/m.test(diff.replace(/^--- .*$/gm, ""))) {
+    if (/^-.*(mod [a-z0-9_]+_tests?;|mod (?:\w+_)?test_support;|-cases\.(sh|mjs)|setupFiles)/m.test(diff.replace(/^--- .*$/gm, ""))) {
       deny(`${JSON.stringify(path)} でテストを実行する配線が削除されました。`, "第 1 工程のテスト登録・実行行を復元してください。");
     }
   }

@@ -45,6 +45,10 @@ shell_test='report deny "$actual" "first"'
 js=.github/scripts/b-cases.mjs
 stage_file "$spec" "$test_body"
 stage_file "$rust" "$rust_test"
+stage_file src-tauri/src/task/args_tests.rs "$rust_test"
+stage_file src-tauri/src/task/args.rs $'#[cfg(test)]\n#[path = "args_tests.rs"]\nmod args_tests;'
+stage_file src-tauri/src/task/writer_test_support.rs 'pub const EXPECTED: i32 = 1;'
+stage_file src/test-fixtures/index.ts 'export const expected = 1;'
 stage_file "$shell" "$shell_test"
 stage_file "$js" "$test_body"
 stage_file src-tauri/src/mod.rs $'mod a_test;\nmod test_support;'
@@ -163,6 +167,12 @@ expectation=pass review_change "$spec" "$test_body"$'\ntest.each([1, 2])("positi
 issues=bugfix expectation=pass review_change src/__tests__/other.test.ts "$extra" '再現ファイル以外へのテスト追加'
 issues=bugfix review_change "$spec" "$addition" '再現ファイルへの追補'
 issues=mixed review_change "$spec" "$addition" '複数の Issue で再現テストも保護'
+review_change src-tauri/src/task/args_tests.rs $'#[ignore]\n'"$rust_test" 'SpecBoard の複数形の Rust テストの無効化'
+expectation=pass review_change src-tauri/src/task/args_tests.rs "$rust_test"$'\n#[test]\nfn other() { assert!(ok()); }' '複数形の Rust テストの独立した追補'
+review_change src-tauri/src/task/args.rs $'#[cfg(test)]\n#[path = "empty.rs"]\nmod args_tests;' 'Rust のテスト登録の参照先を変更'
+review_change src-tauri/src/task/args.rs $'#[cfg(not(test))]\n#[path = "args_tests.rs"]\nmod args_tests;' '複数形の Rust テストの登録条件を変更'
+review_change src-tauri/src/task/writer_test_support.rs 'pub const EXPECTED: i32 = 2;' 'SpecBoard の Rust 共有物の変更'
+review_change src/test-fixtures/index.ts 'export const expected = 2;' 'SpecBoard の frontend 共有物の変更'
 review_change "$rust" $'#[ignore]\n'"$rust_test" 'Rust の無効化'
 head="$(
   git read-tree "$red"

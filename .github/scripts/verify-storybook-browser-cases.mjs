@@ -50,6 +50,10 @@ const failure = (steps, observed) => ({ steps, expected: { exitCode: 1, kind: "s
 const actionError = (selector) => `要素を一意に操作できません: ${selector} (not-hittable)`;
 
 const Cases = [
+  ["フォーカスを保持した入力欄には入力できる", {
+    steps: [{ kind: "fill", selector: "#other", value: "expected" }, expectText("#typed", "expected")],
+    expected: { exitCode: 0, checks: ["expected"] },
+  }],
   ["disabled fieldset 内の入力欄に入力しない", failure(fill("#disabled"), "入力できません: #disabled (not-editable)")],
   ["別の入力欄へフォーカスが移ったら入力しない", failure(fill("#redirected"), "入力できません: #redirected (not-focused)")],
   ["フォーカス後のマイクロタスクで別の入力欄に移ったら入力しない", failure(fill("#microtask-redirected"), "入力できません: #microtask-redirected (not-focused)")],
