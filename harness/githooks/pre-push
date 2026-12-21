@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+#
+# push 前の検査（git ネイティブのフック）。Claude Code の配線に依存しない最終網。
+#
+# .claude/hooks/ の pre-push-* と共有する検査に、git フック側だけの検査も加えて走らせる。
+# こちらは CLI・IDE・素の git のどれから push しても必ず走る
+# （.claude/hooks/README.md「強制力の序列」）。
+#
+# 配線: git config core.hooksPath harness/githooks
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# 検査は 1 つずつ独立に走らせ、落ちても止めずに最後まで走らせて、結果は最後の 1 行が言う
+# (harness/githooks/README.md「結果の読み方」)。
+. harness/githooks/lib/check-tally.sh || exit 1
+
+# 検査をグループごとに飛ばし、最後の行で集計する。pnpm と node_modules があるときは
+# lint に python3、仮引数の判定表に python3 と jq、RED を確認したテストの判定表に jq も必要で、不足すると検査が失敗する。
+pnpm_usable() {
+  command -v pnpm >/dev/null 2>&1 && [ -d node_modules ]
+}
+
+pnpm_usable || skip_following_checks "pnpm / node_modules が無い"
+run_check "Tauri バージョン" node .github/scripts/check-tauri-version-match.mjs
+run_check "typecheck" pnpm run typecheck
+run_check "lint" pnpm run lint
+run_check "biome" pnpm exec biome check
+run_check "仮引数の上限の判定表" node .github/scripts/check-max-params-cases.mjs
+run_check "RED を確認したテストの判定表" bash .github/scripts/check-red-tests-cases.sh
+run_check "if 文の判定表" node .github/scripts/check-if-statement-cases.mjs
+# .oxlintrc.json と biome-plugins/ の判定表。node_modules の oxlint / Biome を呼ぶので、ここに置く。
+run_check "oxlint の設定の判定表" bash .github/scripts/oxlint-config-cases.sh
+run_check "Biome のプラグインの判定表" bash .github/scripts/biome-plugin-cases.sh
+resume_checks
+
+run_check "テスト規約" bash .claude/hooks/lib/test-rules-scan.sh src
+
+# 疎通の見方を .github/scripts/lib/detector-precondition.sh と揃える。`command -v python3`
+# だけでは、起動時に落ちる python3 を使えると判断して下の check-added-* が exit 2 になる。
+. .github/scripts/lib/detector-precondition.sh || exit 1
+
+python3_usable || skip_following_checks "python3 が使えない"
+run_check "追加した規約違反" python3 harness/check-added.py docs imports paths helpers
+run_check "story の title" python3 .claude/hooks/lib/story-title-violations.py src
+
+# 上の検出器の判定表。判定表をどの層へ置くかと、その理由は
+# .claude/hooks/README.md「カバー範囲と残る穴」。
+run_check "import 規約の判定表" bash .claude/hooks/lib/import-rule-cases.sh
+run_check "story の title の判定表" bash .claude/hooks/lib/story-title-cases.sh
+run_check "名指ししたパスの判定表" bash .claude/hooks/lib/named-path-cases.sh
+run_check "doc コメントの判定表" bash .claude/hooks/lib/missing-doc-comments-cases.sh
+run_check "テストヘルパーの重複の判定表" bash .claude/hooks/lib/duplicate-test-helpers-cases.sh
+run_check "Issue の作業の種類の判定表" bash .claude/hooks/lib/issue-flow-kind-cases.sh
+
+# base との差分で判定する検査。CI (frontend.yml の lint-suppress / rules-check ジョブ) と同じ判定を、
+# push の前にも通す。どれも引数を省くと origin/main を base に比べる。check-added-* をここへ下ろした
+# 経緯は harness/records/pr-533.md。
+run_check "追加された lint 抑制" bash .github/scripts/check-added-lint-suppressions.sh
+run_check "追加されたテストヘルパーの重複" bash .github/scripts/check-added-test-helper-duplication.sh
+run_check "追加されたコンポーネントのストーリー" python3 .claude/hooks/lib/added-component-story-violations.py
+
+# 上の検査が読んでいる判定そのものの判定表。
+run_check "追加された分の検査の判定表" bash .github/scripts/check-added-cases.sh
+run_check "追加されたコンポーネントのストーリーの判定表" bash .claude/hooks/lib/added-component-story-cases.sh
+
+# PR の解説ページ(.claude/skills/pr-explain/)が使う地図・置き場・解説の検査・枠の検査の判定表。
+run_check "変更の地図の判定表" bash .github/scripts/build-pr-change-map-cases.sh
+run_check "解説ページの置き場の判定表" bash .github/scripts/pr-explain-pages-cases.sh
+run_check "解説の検査の判定表" bash .github/scripts/build-pr-explain-cases.sh
+run_check "解説ページの枠の検査の判定表" bash .github/scripts/check-pr-explain-template-cases.sh
+resume_checks
+
+# 解説ページと一覧の枠の核(2 つのテンプレートの固定スクリプトのうち DOM に触らない部分)を node で評価する判定表。
+# `command -v` ではなく 1 回起動して見る理由は、上の python3_usable と同じ。核が使う配列のメソッド
+# (`toSorted` など。Node 20 から)が無い node でも、核の判定ではなく node の版で落ちるので飛ばす。
+# 解説の検査(python3)と語彙を突き合わせるケースがあるので、python3 も要る。
+core_runnable() {
+  python3_usable && node -e 'process.exit([].toSorted && [].toReversed && [].with ? 0 : 1)' >/dev/null 2>&1
+}
+
+core_runnable || skip_following_checks "python3 が使えない / node が無いか古い(Node 20 未満)"
+run_check "解説ページの核の判定表" bash .github/scripts/pr-explain-core-cases.sh
+resume_checks
+
+require_node24() {
+  node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' >/dev/null 2>&1 ||
+    skip_following_checks "node が無いか古い(Node 24 未満)"
+}
+
+require_node24
+run_check "Storybook の動作検証の判定表" node .github/scripts/verify-storybook-cases.mjs
+pnpm_usable || skip_following_checks "pnpm / node_modules が無い"
+run_check "UI 案と Storybook の画像比較の判定表" node .github/scripts/visual-parity-cases.mjs
+resume_checks
+
+# VRT の比較元の取得の判定表。bash と git だけで走るので飛ばさない。
+run_check "VRT の比較元の取得の判定表" bash .github/scripts/fetch-visual-baseline-cases.sh
+
+require_node24
+command -v jq >/dev/null 2>&1 || skip_following_checks "jq が無い"
+run_check "VRT の承認の判定表" bash .github/scripts/check-visual-approval-cases.sh
+resume_checks
+
+# implementation-flow フェーズ 6 のレビューエージェントの選定の判定表。bash と git だけで走るので飛ばさない。
+run_check "レビューエージェントの選定の判定表" bash .github/scripts/select-reviewers-cases.sh
+
+# 行数の予算(AGENTS.md「常時ロードは増やさない」)。実測と予算がずれていれば落ちる。
+run_check "行数のラチェット" bash harness/records/count.sh --ratchet
+
+# 上の 2 つが読んでいる数え方そのものの判定表。
+run_check "集計の判定表" bash harness/records/count-cases.sh
+
+# 層 3 のフックの判定表。ここへ置く理由は .claude/hooks/README.md「カバー範囲と残る穴」。
+#
+# python3 と jq のどちらかが欠けると、判定が変わっていなくてもこの区間の表は NG を出す
+# (どのケースが NG になるかは各判定表の冒頭)。判定できないことを理由に
+# push を止めても検査の質は上がらないので、型 / lint / format と同じく飛ばす。
+canary_runnable() {
+  python3_usable && command -v jq >/dev/null 2>&1
+}
+
+canary_runnable || skip_following_checks "python3 が使えない / jq が無い"
+run_check "カナリアの判定表" bash .claude/hooks/lib/canary-cases.sh
+run_check "push 前の検査フックの判定表" bash .claude/hooks/lib/pre-push-detector-cases.sh
+run_check "編集時の検査フックの判定表" bash .claude/hooks/lib/edit-detector-cases.sh
+run_check "Issue の assign の拒否の判定表" bash .claude/hooks/lib/issue-assign-cases.sh
+run_check "Issue コメントの書式の判定表" bash .claude/hooks/lib/issue-comment-format-cases.sh
+resume_checks
+
+# gh を差し替えて走る .github/scripts/ の判定表(sticky コメントを貼る・差し替える共通スクリプトと、
+# PR が閉じる Issue の検査と、記録 PR の auto-merge の付け外しと、Storybook プレビューと VRT レポートの置き方)と、jq で入力を組む層 3 の部品
+# (一括 add・行頭 `#` の拒否)の判定表。どれも jq を使うので、jq が無い環境では判定が変わっていなくても
+# NG を出す。python3 は使わないので上の区間とは分ける。
+command -v jq >/dev/null 2>&1 || skip_following_checks "jq が無い"
+run_check "sticky コメントの投稿・差し替えの判定表" bash .github/scripts/upsert-sticky-comment-cases.sh
+run_check "PR が閉じる Issue の検査の判定表" bash .github/scripts/check-pr-closing-issue-cases.sh
+run_check "記録 PR の auto-merge の付け外しの判定表" bash .github/scripts/sync-record-auto-merge-cases.sh
+run_check "Storybook プレビューと VRT レポートの置き方の判定表" bash .github/scripts/select-pr-pages-treatment-cases.sh
+run_check "git add -A の拒否の判定表" bash .claude/hooks/lib/git-add-all-cases.sh
+run_check "コミット本文の行頭 # の拒否の判定表" bash .claude/hooks/lib/commit-md-heading-cases.sh
+resume_checks
+
+# 作業ツリーを書き換えるサブエージェントの実行中フラグ(層 3 の部品)の判定表。bash だけで走るので飛ばさない。
+run_check "作業ツリーを書き換えるサブエージェントの実行中フラグの判定表" bash .claude/hooks/lib/verification-agent-cases.sh
+
+# implementation-flow の中の親セッションの編集の拒否(層 3 の部品)の判定表。bash だけで走るので飛ばさない。
+run_check "親セッションの編集の判定表" bash .claude/hooks/lib/parent-session-edit-cases.sh
+
+# 保護ブランチの編集の拒否(層 3 の部品)の判定表。bash と git だけで走るので飛ばさない。
+run_check "保護ブランチの編集の拒否の判定表" bash .claude/hooks/lib/protected-branch-edit-cases.sh
+
+# 上の判定表が共有する、判定の読み取りと報告と検出器の種別の照合そのものの判定表。bash だけで走るので飛ばさない。
+run_check "判定の読み取りと報告と種別の照合の判定表" bash .claude/hooks/lib/cases-report-cases.sh
+
+# 最後の行(結果)を出している集計そのものの判定表。bash だけで走るので飛ばさない。
+run_check "pre-push の結果行の判定表" bash harness/githooks/lib/check-tally-cases.sh
+
+# この文の終了コードがフックの終了コードになる(後ろに文を足すと、失敗しても push が通る)。
+# 判定表はこの配線を lib 側からは見られないので、最後の文であることを判定表が別に確かめる。
+finish_checks

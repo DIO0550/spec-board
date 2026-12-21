@@ -1,0 +1,482 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "rules": {
+    "curly": [
+      "error",
+      "all"
+    ],
+    "max-depth": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "no-param-reassign": [
+      "error",
+      {
+        "props": true
+      }
+    ],
+    "prefer-const": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/**/*.{ts,tsx,mts,cts}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useEffect",
+                  "useLayoutEffect",
+                  "useInsertionEffect"
+                ],
+                "message": "effect は src/hooks の用途別フックを通して使う（rules/hooks.md「useEffect: 最終手段として扱う」）"
+              },
+              {
+                "name": "react",
+                "importNames": [
+                  "default"
+                ],
+                "message": "React は名前付きで import する（default の React.useEffect が effect の禁止をすり抜けるため）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/domains/**/*.{ts,tsx,mts,cts}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/services/**",
+                  "@/services/**",
+                  "@/services"
+                ],
+                "message": "domains は services を import できません（rules/architecture.md「依存方向のルール」）"
+              },
+              {
+                "group": [
+                  "**/features/**",
+                  "@/features/**",
+                  "@/features"
+                ],
+                "message": "domains は features を import できません（rules/architecture.md「依存方向のルール」）"
+              },
+              {
+                "group": [
+                  "**/lib/**",
+                  "@/lib/**",
+                  "@/lib"
+                ],
+                "message": "domains は lib（I/O・外部フォーマットの境界）を import できません"
+              },
+              {
+                "group": [
+                  "react",
+                  "react/*",
+                  "react-dom",
+                  "react-dom/*"
+                ],
+                "message": "domains は React に依存できません"
+              },
+              {
+                "group": [
+                  "@tauri-apps/**"
+                ],
+                "message": "domains は Tauri API に依存できません"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/domains/**/__tests__/**/*.{ts,tsx,mts,cts}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/services/**",
+                  "@/services/**",
+                  "@/services"
+                ],
+                "message": "domains は services を import できません（rules/architecture.md「依存方向のルール」）"
+              },
+              {
+                "group": [
+                  "**/features/**",
+                  "@/features/**",
+                  "@/features"
+                ],
+                "message": "domains は features を import できません（rules/architecture.md「依存方向のルール」）"
+              },
+              {
+                "group": [
+                  "react",
+                  "react/*",
+                  "react-dom",
+                  "react-dom/*"
+                ],
+                "message": "domains は React に依存できません"
+              },
+              {
+                "group": [
+                  "@tauri-apps/**"
+                ],
+                "message": "domains は Tauri API に依存できません"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/services/**/*.{ts,tsx,mts,cts}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/features/**",
+                  "@/features/**",
+                  "@/features"
+                ],
+                "message": "services は features を import できません（rules/architecture.md「依存方向のルール」）"
+              },
+              {
+                "group": [
+                  "**/lib/**",
+                  "@/lib/**",
+                  "@/lib"
+                ],
+                "message": "services は lib を import できません"
+              },
+              {
+                "group": [
+                  "**/components/**",
+                  "@/components/**",
+                  "@/components"
+                ],
+                "message": "services は components を import できません"
+              },
+              {
+                "group": [
+                  "**/hooks/**",
+                  "@/hooks/**",
+                  "@/hooks"
+                ],
+                "message": "services は hooks を import できません"
+              },
+              {
+                "group": [
+                  "react",
+                  "react/*",
+                  "react-dom",
+                  "react-dom/*"
+                ],
+                "message": "services は React に依存できません"
+              },
+              {
+                "group": [
+                  "@tauri-apps/**"
+                ],
+                "message": "services は Tauri API に依存できません"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/**/*.{ts,tsx,mts,cts}",
+        "src/hooks/**/*.{ts,tsx,mts,cts}",
+        "src/utils/**/*.{ts,tsx,mts,cts}",
+        "src/types/**/*.{ts,tsx,mts,cts}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/domains/**",
+                  "@/domains/**",
+                  "@/domains"
+                ],
+                "message": "components/hooks/utils/types はドメイン知識(domains)を import できません（rules/architecture.md「依存方向のルール」）"
+              },
+              {
+                "group": [
+                  "**/services/**",
+                  "@/services/**",
+                  "@/services"
+                ],
+                "message": "components/hooks/utils/types はドメイン知識(services)を import できません"
+              },
+              {
+                "group": [
+                  "**/features/**",
+                  "@/features/**",
+                  "@/features"
+                ],
+                "message": "components/hooks/utils/types はドメイン知識(features)を import できません"
+              }
+            ],
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useEffect",
+                  "useLayoutEffect",
+                  "useInsertionEffect"
+                ],
+                "message": "effect は src/hooks の用途別フックを通して使う（rules/hooks.md「useEffect: 最終手段として扱う」）"
+              },
+              {
+                "name": "react",
+                "importNames": [
+                  "default"
+                ],
+                "message": "React は名前付きで import する（default の React.useEffect が effect の禁止をすり抜けるため）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/hooks/use-subscription/index.ts",
+        "src/hooks/use-remeasure/index.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/domains/**",
+                  "@/domains/**",
+                  "@/domains"
+                ],
+                "message": "components/hooks/utils/types はドメイン知識(domains)を import できません（rules/architecture.md「依存方向のルール」）"
+              },
+              {
+                "group": [
+                  "**/services/**",
+                  "@/services/**",
+                  "@/services"
+                ],
+                "message": "components/hooks/utils/types はドメイン知識(services)を import できません"
+              },
+              {
+                "group": [
+                  "**/features/**",
+                  "@/features/**",
+                  "@/features"
+                ],
+                "message": "components/hooks/utils/types はドメイン知識(features)を import できません"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/lib/**/*.{ts,tsx,mts,cts}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/services/**",
+                  "@/services/**",
+                  "@/services"
+                ],
+                "message": "lib は services を import できません（rules/architecture.md「依存方向のルール」）"
+              },
+              {
+                "group": [
+                  "**/features/**",
+                  "@/features/**",
+                  "@/features"
+                ],
+                "message": "lib は features を import できません"
+              },
+              {
+                "group": [
+                  "**/components/**",
+                  "@/components/**",
+                  "@/components"
+                ],
+                "message": "lib は components を import できません"
+              },
+              {
+                "group": [
+                  "**/hooks/**",
+                  "@/hooks/**",
+                  "@/hooks"
+                ],
+                "message": "lib は hooks を import できません"
+              }
+            ],
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useEffect",
+                  "useLayoutEffect",
+                  "useInsertionEffect"
+                ],
+                "message": "effect は src/hooks の用途別フックを通して使う（rules/hooks.md「useEffect: 最終手段として扱う」）"
+              },
+              {
+                "name": "react",
+                "importNames": [
+                  "default"
+                ],
+                "message": "React は名前付きで import する（default の React.useEffect が effect の禁止をすり抜けるため）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/**/*.tsx"
+      ],
+      "rules": {
+        "max-lines": [
+          "error",
+          {
+            "max": 600,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/**/*.tsx"
+      ],
+      "plugins": [
+        "react"
+      ],
+      "rules": {
+        "react/forbid-elements": [
+          "error",
+          {
+            "forbid": [
+              {
+                "element": "button",
+                "message": "src/components/ の外では生の <button> を書かず、src/components/button の Button を使う(#1066)。基本ボタンに当たらないものは .oxlintrc.json の許可リストへ理由と一緒に足す"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/**",
+        "src/**/__tests__/**",
+        "src/features/editor/features/canvas/components/canvas-toolbar/index.tsx",
+        "src/features/editor/features/sidebar/components/artboard-list/index.tsx",
+        "src/features/editor/features/tokens/components/token-list/index.tsx",
+        "src/features/editor/features/sidebar/components/document-tree/index.tsx",
+        "src/features/editor/features/sidebar/components/left-pane-rail/index.tsx",
+        "src/features/editor/features/document-start/components/document-start/index.tsx"
+      ],
+      "plugins": [
+        "react"
+      ],
+      "rules": {
+        "react/forbid-elements": "off"
+      }
+    },
+    {
+      "files": [
+        "src/**/*.{ts,tsx,mts,cts}"
+      ],
+      "plugins": [
+        "jest"
+      ],
+      "rules": {
+        "jest/no-restricted-jest-methods": [
+          "error",
+          {
+            "mock": "vi.mock / vi.doMock でモジュールを丸ごと差し替えない。差し替えてよいのは lib/ が包む外部 I/O だけで、そのときもフェイクを渡す（rules/testing.md「モックは原則使わない」）",
+            "doMock": "vi.mock / vi.doMock でモジュールを丸ごと差し替えない。差し替えてよいのは lib/ が包む外部 I/O だけで、そのときもフェイクを渡す（rules/testing.md「モックは原則使わない」）"
+          }
+        ],
+        "jest/no-hooks": [
+          "error",
+          {
+            "allow": [
+              "afterEach"
+            ]
+          }
+        ],
+        "jest/require-to-throw-message": "off"
+      }
+    },
+    {
+      "files": [
+        "src/domains/**/*.{ts,tsx,mts,cts}",
+        "src/services/**/*.{ts,tsx,mts,cts}",
+        "src/features/**/domains/**/*.{ts,tsx,mts,cts}"
+      ],
+      "plugins": [
+        "jest"
+      ],
+      "rules": {
+        "jest/no-restricted-jest-methods": [
+          "error",
+          {
+            "mock": "vi.mock / vi.doMock でモジュールを丸ごと差し替えない。差し替えてよいのは lib/ が包む外部 I/O だけで、そのときもフェイクを渡す（rules/testing.md「モックは原則使わない」）",
+            "doMock": "vi.mock / vi.doMock でモジュールを丸ごと差し替えない。差し替えてよいのは lib/ が包む外部 I/O だけで、そのときもフェイクを渡す（rules/testing.md「モックは原則使わない」）",
+            "fn": "domains / services のテストではモック・スタブ・スパイを使わない。純粋関数なので実物で確かめる（rules/testing.md「モックは原則使わない」）",
+            "spyOn": "domains / services のテストではモック・スタブ・スパイを使わない。純粋関数なので実物で確かめる（rules/testing.md「モックは原則使わない」）",
+            "stubGlobal": "domains / services のテストではモック・スタブ・スパイを使わない。純粋関数なので実物で確かめる（rules/testing.md「モックは原則使わない」）",
+            "stubEnv": "domains / services のテストではモック・スタブ・スパイを使わない。純粋関数なので実物で確かめる（rules/testing.md「モックは原則使わない」）",
+            "importMock": "domains / services のテストではモック・スタブ・スパイを使わない。純粋関数なので実物で確かめる（rules/testing.md「モックは原則使わない」）",
+            "mockObject": "domains / services のテストではモック・スタブ・スパイを使わない。純粋関数なので実物で確かめる（rules/testing.md「モックは原則使わない」）",
+            "useFakeTimers": "domains / services のテストは時刻を差し替えない。時刻に依る値は引数で渡す（rules/testing.md「モックは原則使わない」）",
+            "setSystemTime": "domains / services のテストは時刻を差し替えない。時刻に依る値は引数で渡す（rules/testing.md「モックは原則使わない」）"
+          }
+        ]
+      }
+    }
+  ]
+}

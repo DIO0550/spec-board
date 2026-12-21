@@ -363,6 +363,7 @@ const compare = async (options) => {
   const countOf = (status) => results.filter((result) => result.status === status).length;
   const summary = {
     reportVersion,
+    ...(options.pr ? { pr: Number(options.pr), runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT } : {}),
     maxDiffRatio,
     changed: countOf("changed"),
     new: countOf("new"),
@@ -373,13 +374,18 @@ const compare = async (options) => {
     results,
   };
   writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2));
-  writeFileSync(join(out, "index.html"), renderHtml(summary));
+  // 一覧だけを更新しても相対 URL の画像には前の撮影のキャッシュが残り得る。
+  const hasRun = summary.runId && summary.runAttempt;
+  const runQuery = hasRun ? `?run=${encodeURIComponent(summary.runId)}-${encodeURIComponent(summary.runAttempt)}` : "";
+  writeFileSync(join(out, "index.html"), renderHtml(summary, { runQuery }));
   for (const result of results) {
     const storyDir = join(out, result.story);
     mkdirSync(storyDir, { recursive: true });
-    writeFileSync(join(storyDir, "index.html"), renderHtml({ ...summary, results: [result] }, { detailStory: result.story, pathPrefix: "../" }));
+    writeFileSync(join(storyDir, "index.html"), renderHtml({ ...summary, results: [result] }, { detailStory: result.story, pathPrefix: "../", runQuery }));
   }
-  if (summary.failed > 0) {
+  // CI は公開後に承認と照合する。比較自体の例外はそのまま失敗させる。
+  const failOnChanges = summary.failed > 0 && options["report-only"] !== "true";
+  if (failOnChanges) {
     process.exitCode = 1;
   }
 };
@@ -427,7 +433,7 @@ const thumbnailKind = (result) => {
 
 // 詳細ページ(<story>/index.html)からは画像が1階層上、リンク先は自分自身になる。
 const assetPrefix = (options) => options.pathPrefix ?? "";
-const storyHref = (story, options) => (options.detailStory ? "./" : `${story}/`);
+const storyHref = (story, options) => (options.detailStory ? "./" : `${story}/`) + options.runQuery;
 
 const groupByCategory = (results) => CATEGORIES
   .map((category) => ({ ...category, results: results.filter((result) => result.status === category.key) }))
@@ -476,7 +482,7 @@ const renderCard = (result, options) => {
     : (REASON_LABELS[result.reason] ?? result.status);
   return `<li class="card card--${result.status}">
           <a class="card__open" href="${storyHref(story, options)}" data-open="${story}" aria-label="Open ${story}">
-            <span class="card__thumb checker"><img loading="lazy" src="${assetPrefix(options)}${thumbnailKind(result)}/${story}.png" alt="${story}"></span>
+            <span class="card__thumb checker"><img loading="lazy" src="${assetPrefix(options)}${thumbnailKind(result)}/${story}.png${options.runQuery}" alt="${story}"></span>
             <span class="card__badge">${ball(result.status)}</span>
           </a>
           <div class="card__meta">
@@ -521,6 +527,7 @@ const renderViewer = () => `<div class="viewer" data-viewer hidden>
 // summary.json をそのまま埋めるとレポートが重くなるので、ビューアが必要とする項目だけ渡す。
 const reportData = (summary, options) => JSON.stringify({
   pathPrefix: options.pathPrefix ?? "",
+  runQuery: options.runQuery,
   initialStory: options.detailStory ?? null,
   items: orderResults(summary.results).map((result) => ({
     story: result.story,
@@ -696,7 +703,7 @@ const renderScript = () => `
     let mode = "diff";
     let disposeStage = null;
 
-    const src = (kind, story) => prefix + kind + "/" + encodeURIComponent(story) + ".png";
+    const src = (kind, story) => prefix + kind + "/" + encodeURIComponent(story) + ".png" + data.runQuery;
 
     const image = (kind, item, overlay) => {
       const img = document.createElement("img");
@@ -965,7 +972,7 @@ const renderScript = () => `
     const requested = data.initialStory ?? decodeURIComponent(window.location.hash.slice(1));
     if (requested && indexOfStory.has(requested)) show(indexOfStory.get(requested));`;
 
-const renderHtml = (summary, options = {}) => {
+const renderHtml = (summary, options) => {
   const totals = CATEGORIES.map((category) => `<span class="total">${ball(category.key)}<span>${category.label}</span><span>${summary[category.key] ?? 0}</span></span>`).join("");
   const heading = options.detailStory ? escapeHtml(options.detailStory) : "Report detail";
   return `<!doctype html>
@@ -981,7 +988,7 @@ const renderHtml = (summary, options = {}) => {
   <div class="app">
     ${renderSidebar(summary, options)}
     <main>
-      ${options.detailStory ? '<a class="backlink" href="../">← All items</a>' : ""}
+      ${options.detailStory ? `<a class="backlink" href="../${options.runQuery}">← All items</a>` : ""}
       <h1>${heading}</h1>
       <p class="lede">Open an item to compare it with Diff, Slide, 2up, Blend and Toggle. Threshold: ${summary.maxDiffRatio} diff ratio.</p>
       <div class="totals">${totals}</div>

@@ -1,0 +1,62 @@
+# 記録 PR の auto-merge を付け外しする。判定と有効化・解除は `.github/scripts/sync-record-auto-merge.sh`
+# (振る舞いはその冒頭)。
+#
+# **`pull_request_target` ではなく `pull_request` で走らせる。** public リポジトリでは GitHub が既定のポリシーで
+# `pull_request_target` を止め、run が startup_failure になる(#1585)。
+# Actions ポリシーで `pull_request_target` を許可する案は、
+# 書き込み権限のトークンで走るイベントを public リポジトリで開けたままにするので採らない。
+# `pull_request` は PR のマージコミットのワークフローとスクリプトで走るので、push できる人は判定を書き換えられる。
+# push できる人はもともと要件を満たせば自分でマージできるので、auto-merge を付けられても権限は広がらない。
+# PR の中で走るのはその PR の形に当たる枝だけなので、すべての枝は frontend.yml の `rules-check` が走らせる判定表で確かめる。
+#
+# **フォークから出た PR では書き込めない。** `pull_request` はフォークの PR に読み取り専用の GITHUB_TOKEN しか
+# 渡さず、auto-merge は付けられない(GitHub の文書「Events that trigger workflows」の "Workflows in forked repositories")。
+#
+# auto-merge が待つのは main のルールセットの必須チェック(一覧は frontend.yml の `check` ジョブのコメント)。
+# 必須チェックが無いと有効化が拒まれてこのジョブが赤になる。このジョブ自体は必須チェックにしない。
+#
+# GITHUB_TOKEN で付けた auto-merge のマージでは、PR の closed や main への push を受けて走る
+# ワークフロー(`storybook-pr-preview.yml` の後片付け等)が起きない見込み(GITHUB_TOKEN が起こした
+# イベントはワークフローを起こさない)。
+# 記録 PR のプレビューと VRT レポートは closed に頼らず、置かない・置いたものを消す側で扱う(`select-pr-pages-treatment.sh`)。
+#
+# ci-trace.yml の `workflows:` には載せない(理由は pr-closing-issue.yml と同じ。ただし同所が待ちに挙げる
+# 「PR を作った直後の問い合わせ直し」は、このジョブには無い)。
+name: record-auto-merge
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    # 絞らないと、main 以外へ向けた記録形の PR にも auto-merge を有効にする
+    branches: [main]
+
+concurrency:
+  group: record-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: 記録 PR の auto-merge の付け外し
+    if: vars.ENABLE_RECORD_AUTO_MERGE == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # PR 本文・ブランチ名はシェルへ渡さない(PR 番号だけ渡す)ので、`${{ }}` の展開が
+      # コマンドになる経路を作らない
+      - name: 記録 PR の auto-merge を付け外しする
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash .github/scripts/sync-record-auto-merge.sh

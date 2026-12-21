@@ -1,0 +1,12 @@
+{
+  "plugins": [
+    "./biome-plugins/object-null-guard.grit",
+    "./biome-plugins/inline-non-empty-tuple.grit",
+    "./biome-plugins/react-node-return.grit"
+  ],
+  "linter": {
+    "rules": {
+      "recommended": false
+    }
+  }
+}

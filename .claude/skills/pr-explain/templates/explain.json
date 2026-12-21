@@ -1,0 +1,314 @@
+{
+  "version": 1,
+  "pr": 1024,
+  "sha": "0123456789abcdef0123456789abcdef01234567",
+  "issue": 1022,
+  "overview": {
+    "title": "PR の解説を `explain.json` で書き、検査して置く",
+    "lead": "解説は HTML の断片ではなく JSON で書く。ページの固定スクリプトが地図と合わせて 8 画面に組む。",
+    "before": [
+      { "text": "セッションが HTML の断片をページごとに書き、1 ページずつ置いていた" }
+    ],
+    "after": [
+      { "text": "セッションは `explain.json` を 1 つ書き、`put-explain` で置く", "message": "put-explain" },
+      { "text": "Actions は push のたびに枠と地図を置き直す", "message": "put-map" }
+    ],
+    "highlights": [
+      { "title": "公開の入口", "text": "検査に落ちた解説は gh-pages へ push しない", "go": { "kind": "feature", "id": "publish" } },
+      { "title": "ハーネスの層", "text": "検査はすべてハーネスの層にある", "go": { "kind": "layer", "layer": "ハーネス" } },
+      { "title": "置き場の書き換え", "text": "3 ファイル以外を消すのはここだけ", "go": { "kind": "file", "path": ".github/scripts/pr-explain-pages.sh" } },
+      { "title": "地図の配置", "text": "枠は毎回上書きする", "go": { "kind": "message", "id": "put-map" } },
+      { "title": "解説を置く流れ", "text": "検査から push までを 1 本で見る", "go": { "kind": "flow", "id": "explain" } },
+      { "title": "解説を置く入口", "text": "置き場の書き換えのうち、セッションが呼ぶのはここだけ", "go": { "kind": "callBox", "id": "put-explain" } },
+      { "title": "置く前の検査", "text": "検査に落ちたら、ここで止まる", "go": { "kind": "callEdge", "id": "put-explain-check" } },
+      { "title": "解説の検査のファイル", "text": "形と参照の規則はこのファイルの表にある", "go": { "kind": "module", "path": ".github/scripts/build-pr-explain.py" } },
+      { "title": "push で置くもの", "text": "ページの HTML を置く手順が消えた", "go": { "kind": "stepChange", "flow": "push", "stepChange": 3 } }
+    ]
+  },
+  "features": [
+    { "id": "publish", "label": "公開", "role": "解説と地図を gh-pages の PR のフォルダへ置く", "review": ["検査に落ちた解説を置かずに止まるか(`put-explain` は検査の後で push する)"] }
+  ],
+  "layerRoles": [
+    { "layer": "ハーネス", "role": "解説の検査と置き場の書き換え" }
+  ],
+  "concepts": [
+    { "path": ".github/workflows/pr-explain.yml", "name": "地図の配置", "role": "PR のイベントで地図を作って置く", "feature": "publish" },
+    { "path": ".github/scripts/pr-explain-pages.sh", "name": "置き場", "role": "gh-pages の PR のフォルダを書き換える", "feature": "publish", "change": "`put-explain` を足し、ページごとの HTML を置くモードを消した" },
+    { "path": ".github/scripts/build-pr-explain.py", "name": "解説の検査", "role": "`explain.json` の形と参照を見て、抜粋の中身を足す", "feature": "publish", "change": "新しく作った", "icon": "scan" },
+    { "path": ".claude/skills/pr-explain/templates/explain.json", "name": "見本", "role": "`excerpt` 以外のすべてのキーと、primers・Passage の kind を使う解説", "graph": false }
+  ],
+  "actors": [
+    { "id": "pages", "label": "GitHub Pages", "role": "gh-pages の中身を配信する", "icon": "store", "status": "added" }
+  ],
+  "messages": [
+    { "id": "put-map", "from": ".github/workflows/pr-explain.yml", "to": ".github/scripts/pr-explain-pages.sh", "kind": "cmd", "name": "地図を置く", "code": "pr-explain-pages.sh put-map", "via": "exec", "payload": "`change-map.json` とテンプレート" },
+    { "id": "put-explain", "from": ".github/scripts/pr-explain-pages.sh", "to": ".github/scripts/build-pr-explain.py", "kind": "qry", "name": "解説を検査する", "code": "build-pr-explain.py --pr --out", "via": "exec", "payload": "`explain.json`", "returns": "抜粋の中身を足した `explain.json`", "status": "added" },
+    { "id": "publish", "from": ".github/scripts/pr-explain-pages.sh", "to": "pages", "kind": "cmd", "name": "gh-pages へ置く", "code": "git push origin gh-pages", "via": "http", "payload": "`pr-explain/pr-<番号>/` の 3 ファイル", "status": "added" },
+    { "id": "put-page", "from": ".github/workflows/pr-explain.yml", "to": ".github/scripts/pr-explain-pages.sh", "kind": "cmd", "name": "ページの HTML を置く", "code": "pr-explain-pages.sh put-pages", "via": "exec", "payload": "ページごとの HTML の断片", "status": "removed" }
+  ],
+  "flows": [
+    {
+      "id": "explain",
+      "label": "解説を置いたとき",
+      "gist": "置く前に解説を検査するようになった",
+      "steps": ["put-explain"],
+      "beforeSteps": [],
+      "stepChanges": [
+        { "status": "added", "afterStep": 1, "afterText": "検査に通った解説だけが書き出される", "change": "この PR で足した手順。変更前は解説を検査せずに置いていた" }
+      ]
+    },
+    {
+      "id": "push",
+      "label": "push したとき",
+      "gist": "push のたびに置くものが、枠と地図だけになった",
+      "text": "PR に push すると、Actions が地図を作って置き場へ渡す。",
+      "steps": ["put-map", "publish"],
+      "beforeSteps": ["put-map", "put-page"],
+      "stepChanges": [
+        { "beforeStep": 1, "afterStep": 1, "beforeText": "地図を置かせたあと、続けてページの HTML も置かせていた", "afterText": "枠と地図だけを置かせる" },
+        { "status": "added", "afterStep": 2, "afterText": "置いたフォルダを gh-pages へ push する", "change": "push を `pr-explain-pages.sh` の中にまとめた", "afterCost": "heavy" },
+        { "status": "removed", "beforeStep": 2, "change": "ページごとの HTML を置くモードを消した", "beforeCost": "skipped" }
+      ],
+      "measure": { "what": "push ごとに置くもの", "before": "枠・地図・ページごとの HTML", "after": "枠と地図" }
+    }
+  ],
+  "calls": {
+    "gist": "解説を置く入口を `put-explain` 1 つにまとめた",
+    "text": "変更前は、Actions の `change-map` ジョブが地図と一緒にページごとの HTML も置かせていた。変更後は、ジョブは枠と地図だけを置かせ、解説はセッションが `put-explain` で検査してから置く。",
+    "review": ["`put-pages` を消したあと、ジョブから呼ぶ線が残っていないか"],
+    "boxes": [
+      { "id": "change-map-job", "name": "change-map ジョブ", "role": "PR のイベントで地図を作り、置き場へ渡す", "module": ".github/workflows/pr-explain.yml", "was": "地図を作り、ページごとの HTML も置かせていた", "now": "地図を作り、枠と地図だけを置かせる" },
+      { "id": "put-map", "name": "put-map", "role": "枠と地図を置く", "module": ".github/scripts/pr-explain-pages.sh", "status": "changed", "was": "枠・地図と、ページごとの HTML を置いていた", "now": "枠と地図だけを置く" },
+      { "id": "put-explain", "name": "put-explain", "role": "解説を検査して置く", "module": ".github/scripts/pr-explain-pages.sh", "status": "added", "now": "`build-pr-explain.py` の検査に通った解説だけを置く" },
+      { "id": "check-explain", "name": "build-pr-explain.py", "role": "`explain.json` の形と参照を見る", "module": ".github/scripts/build-pr-explain.py", "status": "added", "now": "形と参照を見て、抜粋の中身を足して書き出す" },
+      { "id": "put-pages", "name": "put-pages", "role": "ページごとの HTML を置く", "module": ".github/scripts/pr-explain-pages.sh", "status": "removed", "was": "セッションが書いた HTML の断片をそのまま置いていた" }
+    ],
+    "edges": [
+      { "id": "job-put-map", "from": "change-map-job", "to": "put-map", "code": "pr-explain-pages.sh put-map", "now": "push のたびに枠と地図を置き直す" },
+      { "id": "put-explain-check", "from": "put-explain", "to": "check-explain", "code": "build-pr-explain.py --pr --out", "status": "added", "now": "置く前に検査し、落ちたら push しない" },
+      { "id": "job-put-pages", "from": "change-map-job", "to": "put-pages", "code": "pr-explain-pages.sh put-pages", "status": "removed", "was": "地図と一緒にページの HTML も置かせていた" }
+    ]
+  },
+  "commitStories": [
+    {
+      "sha": "89abcdef0123456789abcdef0123456789abcdef",
+      "phase": "core",
+      "role": "解説を JSON で検査する",
+      "why": "ページが JSON の文字列を HTML として解釈しないので、HTML の断片の検査が要らなくなる。",
+      "flows": ["explain"],
+      "review": ["知らないキーを落とす。書き手が綴りを間違えたときに黙って欄が空にならないため"],
+      "before": [{ "text": "断片の HTML を要素・属性ごとに見ていた" }],
+      "after": [{ "text": "JSON の形と参照を見る", "message": "put-explain" }],
+      "notes": [
+        { "path": ".github/scripts/build-pr-explain.py", "start": 1, "end": 3, "text": "形は宣言的な表で持つ" },
+        { "path": ".github/scripts/pr-explain-pages.sh", "side": "old", "start": 58, "end": 60, "text": "ページごとの HTML を組み立てていた呼び出し。解説の検査に置き換えた" }
+      ],
+      "featureRanges": [
+        { "path": ".github/scripts/build-pr-explain.py", "start": 1, "end": 3, "feature": "publish", "text": "置く前に解説を検査する入口を足した" },
+        { "path": ".github/scripts/pr-explain-pages.sh", "side": "old", "start": 58, "end": 60, "feature": "publish", "text": "ページごとの HTML を置くモードを消した" }
+      ]
+    }
+  ],
+  "suites": [
+    { "id": "build", "label": "解説の検査", "file": ".github/scripts/build-pr-explain-cases.sh" }
+  ],
+  "tests": [
+    {
+      "id": "unknown-key",
+      "suite": "build",
+      "name": "知らないキーは形の違反になる",
+      "techniques": ["error", "boundary"],
+      "why": "綴りを間違えたキーが黙って無視されると、ページの欄が空になる",
+      "given": "見本の解説",
+      "when": "`messages[0]` に知らないキーを足して検査する",
+      "then": "`[pr-explain-shape]` で落ち、書き出さない",
+      "commit": "89abcdef0123456789abcdef0123456789abcdef",
+      "values": {
+        "columns": ["足したキー", "結果"],
+        "rows": [
+          { "cells": ["`extra`", "落ちる"], "boundary": true },
+          { "cells": ["(足さない)", "通る"] }
+        ]
+      },
+      "targets": [".github/scripts/build-pr-explain.py"],
+      "covers": ["put-explain"]
+    },
+    {
+      "id": "stale",
+      "suite": "build",
+      "name": "地図の head と違う sha の解説は置いたうえで知らせる",
+      "techniques": ["state"],
+      "why": "古い解説も、ページが「以降 n コミットは解説なし」と出せば読める",
+      "given": "地図の head より前の sha で書いた解説",
+      "when": "`put-explain` で置く",
+      "then": "終了コード 0 で、標準エラーに知らせる",
+      "todo": true,
+      "targets": [".github/scripts/pr-explain-pages.sh"]
+    }
+  ],
+  "impact": {
+    "title": "検査に通った解説だけが、PR のページに出るようになった",
+    "lead": "使う人(PR を読む人と、解説を書くセッション)から見て変わったのは、解説の置き方と、置けなかったときの知らせ方です。",
+    "changed": {
+      "before": [
+        { "text": "解説はページごとに書き、そのまま置いていた" }
+      ],
+      "after": [
+        { "text": "解説は 1 つにまとめて書き、検査に通ったときだけ置かれる", "message": "put-explain" },
+        { "text": "ページの枠と地図は、push のたびに置き直される", "message": "put-map" }
+      ],
+      "text": "書き間違えた解説は置かれないので、ページに空欄が出なくなります。",
+      "specs": [
+        {
+          "path": ".claude/skills/pr-explain/SKILL.md",
+          "locator": "「8 画面と材料」の振る舞いの行",
+          "text": "解説はページごとに書くとしていたのを、1 つにまとめて書き、検査に通ったものだけを置くと書き換えた",
+          "shas": ["89abcdef0123456789abcdef0123456789abcdef"]
+        }
+      ],
+      "relatedIssues": [
+        { "issue": 1010, "text": "変更前の手順で、書き間違えた解説の扱いを先送りしていた件" }
+      ],
+      "primers": ["shape-table", "object-pairs-hook"]
+    },
+    "tables": [
+      {
+        "label": "解説を置いたときの結果",
+        "gist": "置かれるかを決めるのは、検査に通るかと、地図が置いてあるかの 2 つ。",
+        "text": "下の段は、上の段の変更に巻き込まれて置けてしまわないことを確かめています。",
+        "rowHeads": [
+          { "id": "passing", "label": "検査に通る" },
+          { "id": "failing", "label": "検査に落ちる", "note": "知らないキーがある" }
+        ],
+        "columnHeads": [
+          { "id": "mapped", "label": "地図が置いてある" },
+          { "id": "unmapped", "label": "地図がまだ無い" }
+        ],
+        "outcomes": [
+          { "rowHead": "passing", "columnHead": "mapped", "result": "置かれ、ページに出る", "was": "書いたまま置かれる" },
+          { "rowHead": "failing", "columnHead": "mapped", "result": "置かれず、落ちた理由が出る", "was": "置かれ、ページの欄が空になる", "tests": ["unknown-key"] },
+          { "rowHead": "passing", "columnHead": "unmapped", "result": "置かれず、地図を待つよう知らされる", "situation": "検査に通ったが、PR を出した直後で地図がまだ置かれていない", "note": "閉じた PR にも置かない" },
+          { "rowHead": "failing", "columnHead": "unmapped", "result": "置かれず、落ちた理由が出る", "tests": ["unknown-key"] }
+        ]
+      }
+    ],
+    "added": [
+      {
+        "label": "解説が地図より古いとき",
+        "before": [
+          { "text": "解説がいつの時点のものかは出ない" }
+        ],
+        "after": [
+          { "text": "置いたうえで、解説より後のコミットがあることを知らせる", "message": "put-explain" }
+        ],
+        "text": "古い解説でも、どこまでが解説済みかが分かれば読めます。",
+        "tests": ["stale"],
+        "primers": ["shape-table"]
+      }
+    ],
+    "kept": [
+      { "text": "検査に落ちた解説は、落ちた理由を 1 行ずつ出す", "tests": ["unknown-key"] },
+      { "text": "地図の時点より古い解説も、置くことはできる", "tests": ["stale"] },
+      { "text": "PR を閉じると、その PR のページは消える" }
+    ],
+    "keptSpecs": [
+      {
+        "path": ".claude/skills/pr-explain/SKILL.md",
+        "locator": "「解説が無いとき・古いとき」の「解説の sha が地図の head より前」の行",
+        "text": "地図より古い解説も置き、解説より後のコミットは解説なしと知らせる記述は変えていない"
+      }
+    ]
+  },
+  "primers": [
+    {
+      "kind": "language",
+      "id": "object-pairs-hook",
+      "category": "python · json",
+      "label": "`object_pairs_hook`",
+      "gist": "[[JSON|json]] を読み込むとき、オブジェクト(`{…}`)を Python のどんな値にするかを、自分で書いた関数に決めさせるための引数。[[標準ライブラリ|stdlib]]の `json` モジュールにある読み込み関数 `json.loads` に、関数そのものを渡して使う。",
+      "passages": [
+        { "kind": "text", "text": "`json.loads` は文字列を先頭から読み、オブジェクトを 1 つ読み終えるたびに `object_pairs_hook` に渡した関数を呼ぶ。受け取るのは、そのオブジェクトに書かれた順の[[キーと値の組|pair]]を並べた[[リスト|list]]で、同じキーを 2 回書いていれば 2 組とも届く。入れ子のオブジェクトは内側から先に呼ばれ、関数が返した値がそのまま読み込み結果の中に入る。" },
+        { "kind": "declaration", "code": "json.loads(s, *, object_pairs_hook=None)" },
+        {
+          "kind": "parameters",
+          "parameters": [
+            { "name": "s", "type": "str", "text": "読む [[JSON|json]] の文字列(`str` は Python の文字列の型)" },
+            { "name": "object_pairs_hook", "type": "Callable", "text": "[[キーと値の組|pair]]の並びを受け取り、そのオブジェクトの代わりに置く値を返す[[呼び出せる値|callable]]。宣言で `*` より後ろにあるので[[キーワード専用引数|keyword-only]]で、`object_pairs_hook=…` と名前を付けて渡す", "note": "省けば dict" }
+          ]
+        },
+        { "kind": "caution", "text": "省いたときは組から [[`dict`|dict]] を作るので、同じキーは後に書いた値で黙って上書きされ、重複は読み込み結果から消える。重複を見つけたいときは組の並びを受け取る関数を自分で書き、重複があれば [[`Duplicated`|duplicated]] を返す。" },
+        { "kind": "memo", "text": "名前の似た `object_hook` は、組の並びではなく作り終えた `dict` を受け取る。その時点で重複は上書き済みなので、重複を見つける用途には使えない。" }
+      ],
+      "occurrences": [
+        {
+          "path": ".github/scripts/build-pr-explain.py",
+          "lineRange": { "start": 568, "end": 571 },
+          "text": "`keep_first_or_mark` が、重複したキーのあるオブジェクトを `Duplicated` に置き換える",
+          "shas": ["89abcdef0123456789abcdef0123456789abcdef", "fedcba9876543210fedcba9876543210fedcba98"]
+        }
+      ],
+      "seeAlso": ["shape-table"]
+    },
+    {
+      "kind": "codebase",
+      "id": "shape-table",
+      "category": "harness · 検査",
+      "label": "形の表",
+      "gist": "解説の形を、キーごとの規則の表(`Shapes`)で持つ。検査も判定表も、この表を[[道筋|route]]で辿る。",
+      "status": "added",
+      "passages": [
+        { "kind": "text", "text": "`value_problems` は規則の種類で分かれ、オブジェクトなら表のキーごとに値を見る。" },
+        { "kind": "rule", "text": "新しいキーは表に足す。検査の関数に条件を書き足さない。" },
+        { "kind": "spec", "text": "知らないキーは、入れ子を含めて落とす(`pr-explain` スキルの「共通の規則」)。" },
+        { "kind": "history", "text": "以前は HTML の断片を、要素・属性ごとに見ていた。" }
+      ],
+      "occurrences": [
+        { "path": ".github/scripts/build-pr-explain.py", "text": "`Shapes` と `Variants`" }
+      ],
+      "seeAlso": ["object-pairs-hook"],
+      "tests": ["unknown-key"],
+      "flows": ["explain"]
+    }
+  ],
+  "terms": [
+    { "id": "json", "label": "JSON", "text": "データを文字で書き表す形式。`{…}` のオブジェクト・`[…]` の配列・文字列・数値などを組み合わせて書く。" },
+    { "id": "stdlib", "label": "標準ライブラリ", "text": "Python に最初から付いてくるモジュールの集まり。インストールせずに `import json` のように取り込むだけで使える。" },
+    { "id": "pair", "label": "キーと値の組", "text": "オブジェクトに書いた 1 つのキーとその値。Python では `(キー, 値)` の形のタプル(要素の数が決まった、書き換えられない並び)で届く。" },
+    { "id": "list", "label": "リスト", "text": "Python の組み込みの型 `list` で、値を順番に並べたもの。`[a, b]` と書く。" },
+    { "id": "callable", "label": "呼び出せる値", "text": "`f(…)` の形で呼び出せる値。Python では関数も値なので引数として渡せ、型の注釈では `Callable` と書く。" },
+    { "id": "keyword-only", "label": "キーワード専用引数", "text": "宣言の `*` より後ろに並んだ引数。`object_pairs_hook=f` のように名前を付けてしか渡せず、位置だけで渡すと `TypeError` になる。" },
+    { "id": "dict", "label": "dict", "text": "Python の組み込みの型で、キーから値を引く表(辞書)。1 つのキーには 1 つの値しか持てず、同じキーに入れ直すと前の値は消える。" },
+    { "id": "duplicated", "label": "Duplicated", "text": "同じキーを 2 回以上書いたオブジェクトの代わりに置く値。形の検査が報告する。" },
+    { "id": "route", "label": "道筋", "text": "トップから値までのキーの並び。配列の中へ進む段には `[]` を付ける。" }
+  ],
+  "quiz": [
+    {
+      "id": "entry",
+      "kind": "choice",
+      "title": "解説を置く入口",
+      "prompt": "変更後、セッションが解説を gh-pages へ置くときに呼ぶのはどれですか。",
+      "options": ["`pr-explain-pages.sh put-map`", "`pr-explain-pages.sh put-explain`", "`pr-explain-pages.sh put-pages`", "`git push origin gh-pages` を直接"],
+      "answer": 2,
+      "why": "解説を置く入口は `put-explain` だけになった。`put-map` は Actions が枠と地図を置くためのもので、`put-pages` はこの PR で消えた。",
+      "go": [{ "kind": "callBox", "id": "put-explain" }]
+    },
+    {
+      "id": "page-html",
+      "kind": "yesno",
+      "title": "ページごとの断片",
+      "prompt": "変更後も、push のたびにページごとの HTML の断片が置き場に置かれる。",
+      "holds": false,
+      "why": "ページの HTML を置く手順は消えた。push のたびに置くのは枠と地図だけで、ページは固定スクリプトが地図と解説から組む。",
+      "go": [{ "kind": "stepChange", "flow": "push", "stepChange": 3 }]
+    },
+    {
+      "id": "put-order",
+      "kind": "order",
+      "title": "解説を置くまでの順",
+      "prompt": "セッションが解説を書いてから、gh-pages に置かれるまでの順に並べてください。",
+      "items": ["解説を書く", "置き場のスクリプトに解説を渡す", "解説の検査が形と参照を見る", "検査に通った解説を gh-pages へ push する"],
+      "why": "`put-explain` は push の前に検査を呼び、落ちたら push しない。検査は抜粋の中身を足した解説を書き出し、それを置く。",
+      "go": [{ "kind": "module", "path": ".github/scripts/build-pr-explain.py" }, { "kind": "stepChange", "flow": "explain", "stepChange": 1 }]
+    }
+  ]
+}

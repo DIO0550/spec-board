@@ -1,0 +1,95 @@
+# PR がマージ時に閉じる Issue と第 1 工程のテストの検査（AGENTS.md「着手した Issue は、その回で閉じる」）。
+#
+# frontend.yml とは別のワークフローにしてあるのは、**本文の編集（`edited`）で再実行する
+# 必要がある**ため。frontend.yml へ `edited` を足すと、本文を直しただけで
+# lint / typecheck / test が丸ごと走り直す。
+#
+# `GH_TOKEN: ${{ github.token }}` を env に置いて `gh api` を呼ぶ形は、frontend.yml の
+# `report-comment` ジョブと ci-trace.yml に倣う（どちらも REST。`gh api graphql` はここが初）。
+#
+# `duplicate-issue-pr` ジョブは同じ `closingIssuesReferences` を読むが別ジョブにしてある。
+# 閉じ忘れ(`closing-issue`)はマージを止めたい検査だが、重複(相手が open でもマージ済みでも)と
+# 閉じる Issue が既にクローズされていることは、この検査だけではどちらが正しいか判定できない
+# 情報提供にとどまるため、**判定では赤にしない**
+# （`harness/records/pr-604.md` 指摘 1 / `pr-605.md` 指摘 1）。
+# 赤の意味は `check-duplicate-issue-pr.sh` の末尾のコメント。
+name: pr-closing-issue
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: pr-closing-issue-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  closing-issue:
+    # **このジョブは必須チェックではない**（一覧と登録先は frontend.yml の `check` ジョブのコメント）。
+    # 赤く出るだけでマージは止まらないので、閉じ忘れた PR を止めたいなら登録が要る。
+    # 登録したあとはジョブ名を変えない（理由は同じコメント）。
+    name: PR が閉じる Issue のチェック
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # `closingIssuesReferences` が返すのは Issue なので、`pull-requests` だけでは足りない
+    # （`permissions:` を書いた時点で、書かなかったスコープは none になる）
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # PR 本文はシェルへ渡さない（PR 番号とイベント種別だけ渡す）ので、`${{ }}` の展開が
+      # コマンドになる経路を作らない
+      - name: 閉じる Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_CLOSING_ISSUE_RESULT: ${{ runner.temp }}/closing-issues.json
+        run: bash .github/scripts/check-pr-closing-issue.sh
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: テストの構文解析に使う依存を準備
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: RED を確認したテストの保護
+        run: node .github/scripts/check-red-tests.mjs "$RUNNER_TEMP/closing-issues.json"
+
+  duplicate-issue-pr:
+    name: 同じ Issue を閉じる他の PR のチェック
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 1
+
+      # `continue-on-error` は置かない。理由と、スクリプトの中で握る終了コードは
+      # `check-duplicate-issue-pr.sh` の末尾のコメント
+      - name: 重複とクローズ済みの Issue を確認してコメントする
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash .github/scripts/check-duplicate-issue-pr.sh --comment

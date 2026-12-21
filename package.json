@@ -18,9 +18,11 @@
     "visual:capture": "node ./scripts/storybook-visual-regression.mjs capture",
     "visual:compare": "node ./scripts/storybook-visual-regression.mjs compare",
     "check:imports": "node scripts/check-tauri-imports.ts",
-    "lint": "pnpm check:imports && oxlint",
+    "lint": "pnpm check:imports && node .github/scripts/check-harness-limits.mjs && oxlint && python3 harness/check-added.py lint",
     "lint:fix": "oxlint --fix",
-    "release:tag": "scripts/create-release-tag.sh"
+    "release:tag": "scripts/create-release-tag.sh",
+    "prepare": "bash harness/githooks/set-hooks-path.sh",
+    "check:harness": "bash harness/githooks/pre-push"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.2.2",
@@ -46,6 +48,7 @@
     "odiff-bin": "4.5.0",
     "oxlint": "^1.58.0",
     "oxlint-tsgolint": "^0.20.0",
+    "sh-syntax": "0.8.7",
     "storybook": "^10.3.5",
     "typescript": "~5.8.3",
     "vite": "^8.0.5",
