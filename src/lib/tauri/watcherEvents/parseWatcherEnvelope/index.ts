@@ -1,13 +1,7 @@
 import { WatcherDiagnostic } from "@/domains/watcher-diagnostic";
 import type { WatcherProjectKey } from "@/domains/watcher-session";
 import type { TaskPayload } from "@/types/task";
-import {
-  isBoolean,
-  isFiniteNumber,
-  isJsonObject,
-  isString,
-  type JsonObject,
-} from "@/utils/json";
+import { JsonEx, type JsonObject } from "@/utils/JsonEx";
 import { parseWatcherTaskIdentity } from "../parseWatcherTaskIdentity";
 import type { WatcherEnvelope, WatcherPayload } from "../types";
 
@@ -30,7 +24,7 @@ const parseTaskPayload = (
   kind: "task-created" | "task-updated",
   raw: JsonObject,
 ): WatcherPayload | null => {
-  if (!isJsonObject(raw.task)) {
+  if (!JsonEx.isObject(raw.task)) {
     return null;
   }
   if (parseWatcherTaskIdentity(raw.task) === null) {
@@ -46,7 +40,7 @@ const parseTaskPayload = (
  */
 const parseDeletedPayload = (raw: JsonObject): WatcherPayload | null => {
   const { filePath } = raw;
-  if (!isString(filePath)) {
+  if (!JsonEx.isString(filePath)) {
     return null;
   }
   return { kind: "task-deleted", filePath };
@@ -71,10 +65,15 @@ const parseResyncPayload = (raw: JsonObject): WatcherPayload | null => {
  */
 const parseDiagnosticPayload = (raw: JsonObject): WatcherPayload | null => {
   const { code, message } = raw;
-  if (!isString(code) || !isString(message)) {
+  if (!JsonEx.isString(code)) {
     return null;
   }
-  const paths = Array.isArray(raw.paths) ? raw.paths.filter(isString) : [];
+  if (!JsonEx.isString(message)) {
+    return null;
+  }
+  const paths = Array.isArray(raw.paths)
+    ? raw.paths.filter(JsonEx.isString)
+    : [];
   return {
     kind: "diagnostic",
     code: WatcherDiagnostic.normalizeCode(code),
@@ -108,7 +107,10 @@ export const parseWatcherEnvelope = (
   raw: unknown,
 ): WatcherEnvelope | null => {
   const knownName = WATCHER_EVENT_NAMES.find((name) => name === eventName);
-  if (knownName === undefined || !isJsonObject(raw)) {
+  if (knownName === undefined) {
+    return null;
+  }
+  if (!JsonEx.isObject(raw)) {
     return null;
   }
   const {
@@ -119,15 +121,25 @@ export const parseWatcherEnvelope = (
     changeId,
     cacheMutating,
   } = raw;
-  if (
-    !isString(projectKey) ||
-    !isFiniteNumber(generation) ||
-    !isFiniteNumber(revision) ||
-    !isFiniteNumber(eventSeq) ||
-    !isString(changeId) ||
-    !isBoolean(cacheMutating) ||
-    !isJsonObject(raw.payload)
-  ) {
+  if (!JsonEx.isString(projectKey)) {
+    return null;
+  }
+  if (!JsonEx.isFiniteNumber(generation)) {
+    return null;
+  }
+  if (!JsonEx.isFiniteNumber(revision)) {
+    return null;
+  }
+  if (!JsonEx.isFiniteNumber(eventSeq)) {
+    return null;
+  }
+  if (!JsonEx.isString(changeId)) {
+    return null;
+  }
+  if (!JsonEx.isBoolean(cacheMutating)) {
+    return null;
+  }
+  if (!JsonEx.isObject(raw.payload)) {
     return null;
   }
   const payload = PAYLOAD_PARSERS[knownName](raw.payload);

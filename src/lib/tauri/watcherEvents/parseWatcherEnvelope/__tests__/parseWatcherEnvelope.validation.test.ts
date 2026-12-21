@@ -112,15 +112,16 @@ test("payload.task の id/filePath 以外のフィールドが欠けていても
 });
 
 test.each([
-  ["task-created", "id", "欠損", { ...taskPayload, id: undefined }],
-  ["task-created", "id", "非string", { ...taskPayload, id: 42 }],
-  ["task-created", "filePath", "欠損", { ...taskPayload, filePath: undefined }],
-  ["task-created", "filePath", "非string", { ...taskPayload, filePath: 42 }],
-  ["task-updated", "id", "欠損", { ...taskPayload, id: undefined }],
-  ["task-updated", "id", "非string", { ...taskPayload, id: 42 }],
-  ["task-updated", "filePath", "欠損", { ...taskPayload, filePath: undefined }],
-  ["task-updated", "filePath", "非string", { ...taskPayload, filePath: 42 }],
-])("%s の task.%s が%sなら null になる", (eventName, _field, _case, task) => {
+  ["task-created", "id", undefined],
+  ["task-created", "id", 42],
+  ["task-created", "filePath", undefined],
+  ["task-created", "filePath", 42],
+  ["task-updated", "id", undefined],
+  ["task-updated", "id", 42],
+  ["task-updated", "filePath", undefined],
+  ["task-updated", "filePath", 42],
+] as const)("%s の task.%s が %s なら null になる", (eventName, field, value) => {
+  const task = { ...taskPayload, [field]: value };
   expect(
     parseWatcherEnvelope(eventName, {
       ...outer,
