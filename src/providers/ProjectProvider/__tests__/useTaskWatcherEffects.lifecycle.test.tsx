@@ -12,7 +12,10 @@ import {
 } from "../watcherEnvelopeGate";
 import { watcherEnvelope } from "./watcherEnvelopeHarness";
 
-vi.mock("@/lib/tauri", () => ({ registerWatcherListener: vi.fn() }));
+vi.mock(import("@/lib/tauri"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  registerWatcherListener: vi.fn(),
+}));
 
 const registerMock = vi.mocked(registerWatcherListener);
 

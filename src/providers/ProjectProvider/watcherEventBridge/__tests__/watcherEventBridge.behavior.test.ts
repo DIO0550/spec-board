@@ -137,6 +137,7 @@ type CapturedPayloadHandler = (payload: unknown) => void;
 
 const queueEvents = async (
   count: number,
+  extraPayload?: unknown,
 ): Promise<ReturnType<typeof vi.fn>> => {
   resetWatcherEnvelopeCounters();
   const handlers: Record<string, CapturedPayloadHandler> = {};
@@ -163,6 +164,9 @@ const queueEvents = async (
       }),
     );
   });
+  if (extraPayload !== undefined) {
+    handlers["task-updated"](watcherEnvelope(extraPayload));
+  }
   bridge.commitOpen(1, WATCHER_SESSION_FIXTURE, vi.fn());
   stop();
   return requestResync;
@@ -175,4 +179,12 @@ test("queueは200件を保持し201件目でfull resyncを1回だけ要求する
   expect(atLimit).not.toHaveBeenCalled();
   expect(overflow).toHaveBeenCalledTimes(1);
   expect(overflow).toHaveBeenCalledWith("event-gap");
+});
+
+test("open 中に filePath が不正な更新が届いてもキューの枠を消費しない", async () => {
+  const requestResync = await queueEvents(WATCHER_BUFFER_LIMIT, {
+    task: { id: "tasks/queued.md", filePath: 42 },
+  });
+
+  expect(requestResync).not.toHaveBeenCalled();
 });

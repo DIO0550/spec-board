@@ -2,8 +2,8 @@ import {
   WatcherSession,
   type WatcherSessionPayloadInput,
 } from "@/domains/watcher-session";
+import type { WatcherEnvelope, WatcherPayload } from "@/lib/tauri";
 import type { TaskPayload } from "@/types/task";
-import type { WatcherEnvelope, WatcherPayload } from "../index";
 
 /** gate テスト共通の baseline session。 */
 export const SESSION_PAYLOAD: WatcherSessionPayloadInput = {
