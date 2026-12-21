@@ -124,7 +124,13 @@ export {
 } from "./toastSink";
 // watcherEvents
 export {
+  parseWatcherEnvelope,
+  WATCHER_EVENT_NAMES,
+} from "./watcherEvents/parseWatcherEnvelope";
+export { parseWatcherTaskIdentity } from "./watcherEvents/parseWatcherTaskIdentity";
+export {
   registerWatcherListener,
   type WatcherListenerCleanup,
   type WatcherListenerRegistration,
 } from "./watcherEvents/registerWatcherListener";
+export type { WatcherEnvelope, WatcherPayload } from "./watcherEvents/types";

@@ -1,10 +1,7 @@
 import fixture from "@fixtures/watcher-event/envelope.json";
 import { expect, test } from "vitest";
-import {
-  parseWatcherEnvelope,
-  WATCHER_EVENT_NAMES,
-  WatcherGate,
-} from "../index";
+import { parseWatcherEnvelope, WATCHER_EVENT_NAMES } from "@/lib/tauri";
+import { WatcherGate } from "../index";
 
 type EnvelopeCase = {
   readonly eventName: string;

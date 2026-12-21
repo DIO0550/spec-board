@@ -2,7 +2,7 @@ import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { watcherSessionFixture } from "@/domains/watcher-session/__tests__/fixture";
-import { registerWatcherListener } from "@/lib/tauri";
+import * as tauri from "@/lib/tauri";
 import type { ProjectState } from "../state/projectState";
 import { useTaskWatcherEffects } from "../useTaskWatcherEffects";
 import {
@@ -12,11 +12,7 @@ import {
 } from "../watcherEnvelopeGate";
 import { watcherEnvelope } from "./watcherEnvelopeHarness";
 
-vi.mock("@/lib/tauri", () => ({ registerWatcherListener: vi.fn() }));
-
-const registerMock = vi.mocked(registerWatcherListener);
-
-type Handler = Parameters<typeof registerWatcherListener>[1];
+type Handler = Parameters<typeof tauri.registerWatcherListener>[1];
 
 const handlers: Record<string, Handler[]> = {};
 const unlistens: Record<string, ReturnType<typeof vi.fn>[]> = {};
@@ -61,19 +57,20 @@ const Harness = (props: {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  registerMock.mockReset();
   for (const key of Object.keys(handlers)) {
     delete handlers[key];
   }
   for (const key of Object.keys(unlistens)) {
     delete unlistens[key];
   }
-  registerMock.mockImplementation((name, handler) => {
-    const unlisten = vi.fn();
-    handlers[name] = [...(handlers[name] ?? []), handler];
-    unlistens[name] = [...(unlistens[name] ?? []), unlisten];
-    return Promise.resolve(unlisten);
-  });
+  vi.spyOn(tauri, "registerWatcherListener").mockImplementation(
+    (name, handler) => {
+      const unlisten = vi.fn();
+      handlers[name] = [...(handlers[name] ?? []), handler];
+      unlistens[name] = [...(unlistens[name] ?? []), unlisten];
+      return Promise.resolve(unlisten);
+    },
+  );
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -86,6 +83,7 @@ afterEach(() => {
   container?.remove();
   container = null;
   root = null;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -185,7 +183,8 @@ test("callback の参照が変わっても常設購読を張り替えない", as
   });
   await act(async () => {});
 
-  expect(registerMock.mock.calls.map(([name]) => name).sort()).toEqual([
+  expect(Object.values(handlers).flat()).toHaveLength(5);
+  expect(Object.keys(handlers).sort()).toEqual([
     "task-created",
     "task-deleted",
     "task-updated",
@@ -215,7 +214,7 @@ test("StrictModeのsetup-cleanup-remountで古い購読だけを解除する", a
   });
   await act(async () => {});
 
-  expect(registerMock).toHaveBeenCalledTimes(10);
+  expect(Object.values(handlers).flat()).toHaveLength(10);
   for (const eventUnlistens of Object.values(unlistens)) {
     expect(eventUnlistens).toHaveLength(2);
     expect(eventUnlistens[0]).toHaveBeenCalledTimes(1);

@@ -57,6 +57,9 @@ test("外枠のフィールドがそのまま取り出せる", () => {
 });
 
 test.each([
+  ["eventSeq が NaN", { ...outer, eventSeq: Number.NaN }],
+  ["revision が無限大", { ...outer, revision: Number.POSITIVE_INFINITY }],
+  ["generation 欠損", { ...outer, generation: undefined }],
   ["eventSeq 欠損", { ...outer, eventSeq: undefined }],
   ["cacheMutating 欠損", { ...outer, cacheMutating: undefined }],
   ["revision が文字列", { ...outer, revision: "42" }],
@@ -72,15 +75,27 @@ test.each([
   ).toBeNull();
 });
 
-test("task-deleted の filePath 欠損は null になる", () => {
-  expect(
-    parseWatcherEnvelope("task-deleted", { ...outer, payload: {} }),
-  ).toBeNull();
+test.each([
+  ["task-created", {}],
+  ["task-updated", {}],
+  ["task-deleted", {}],
+  ["task-deleted", { filePath: 42 }],
+  ["watcher-resync-required", {}],
+  ["watcher-diagnostic", { message: "boom" }],
+  ["watcher-diagnostic", { code: "io" }],
+])("%s で必須項目が不正な payload %j を棄却する", (eventName, payload) => {
+  expect(parseWatcherEnvelope(eventName, { ...outer, payload })).toBeNull();
 });
 
-test("未知の event 名は null になる", () => {
+test.each([
+  "watcher-something-new",
+  "toString",
+  "constructor",
+  "__proto__",
+  "hasOwnProperty",
+])("未定義のイベント名 %s は null になる", (eventName) => {
   expect(
-    parseWatcherEnvelope("watcher-something-new", {
+    parseWatcherEnvelope(eventName, {
       ...outer,
       payload: { filePath: "tasks/a.md" },
     }),
@@ -97,15 +112,16 @@ test("payload.task の id/filePath 以外のフィールドが欠けていても
 });
 
 test.each([
-  ["task-created", "id", "欠損", { ...taskPayload, id: undefined }],
-  ["task-created", "id", "非string", { ...taskPayload, id: 42 }],
-  ["task-created", "filePath", "欠損", { ...taskPayload, filePath: undefined }],
-  ["task-created", "filePath", "非string", { ...taskPayload, filePath: 42 }],
-  ["task-updated", "id", "欠損", { ...taskPayload, id: undefined }],
-  ["task-updated", "id", "非string", { ...taskPayload, id: 42 }],
-  ["task-updated", "filePath", "欠損", { ...taskPayload, filePath: undefined }],
-  ["task-updated", "filePath", "非string", { ...taskPayload, filePath: 42 }],
-])("%s の task.%s が%sなら null になる", (eventName, _field, _case, task) => {
+  ["task-created", "id", undefined],
+  ["task-created", "id", 42],
+  ["task-created", "filePath", undefined],
+  ["task-created", "filePath", 42],
+  ["task-updated", "id", undefined],
+  ["task-updated", "id", 42],
+  ["task-updated", "filePath", undefined],
+  ["task-updated", "filePath", 42],
+] as const)("%s の task.%s が %s なら null になる", (eventName, field, value) => {
+  const task = { ...taskPayload, [field]: value };
   expect(
     parseWatcherEnvelope(eventName, {
       ...outer,

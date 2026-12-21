@@ -1,16 +1,16 @@
 import type { WatcherDiagnostic } from "@/domains/watcher-diagnostic";
 import type { WatcherSession } from "@/domains/watcher-session";
-import type {
-  WatcherListenerCleanup,
-  WatcherListenerRegistration,
+import {
+  parseWatcherEnvelope,
+  WATCHER_EVENT_NAMES,
+  type WatcherEnvelope,
+  type WatcherListenerCleanup,
+  type WatcherListenerRegistration,
 } from "@/lib/tauri";
 import type { ProjectAction } from "../reducer";
 import type { ProjectState } from "../state/projectState";
 import {
-  parseWatcherEnvelope,
   WATCHER_BUFFER_LIMIT,
-  WATCHER_EVENT_NAMES,
-  type WatcherEnvelope,
   WatcherGate,
   type WatcherGateDecision,
   type WatcherGateRef,
