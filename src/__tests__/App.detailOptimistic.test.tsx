@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
@@ -248,4 +249,66 @@ test("IPC 失敗時 → DetailScreen Select 表示が元値に戻り、エラー
   // エラートーストが出る
   const errorToast = document.querySelector('[data-testid="toast-error"]');
   expect(errorToast).not.toBeNull();
+});
+
+test("ステータスの保存中に外部でタイトルが変わると、失敗後も詳細画面に新しいタイトルが残りステータスだけが戻る", async () => {
+  const listenMock = vi.mocked(listen);
+  listenMock.mockClear();
+  mountApp();
+  await openSuccessfully();
+  openDetailScreen();
+  const detailHeading = () =>
+    document.querySelector("[data-detail-screen] h1")?.textContent;
+  expect(detailHeading()).toBe(taskA.title);
+  expect(statusFieldText()).toContain("Todo");
+
+  let failUpdate: () => void = () => {};
+  updateTaskMock.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      failUpdate = resolve;
+    });
+    return Result.err(new TauriError("IO_ERROR", "io fail"));
+  });
+  await changeStatus("Doing");
+  expect(statusFieldText()).toContain("Doing");
+
+  const taskUpdatedListener = listenMock.mock.calls.find(
+    ([event]) => event === "task-updated",
+  )?.[1];
+  expect(taskUpdatedListener).toBeDefined();
+  const task = {
+    id: taskA.id,
+    filePath: taskA.filePath,
+    title: "外部のタイトル",
+    status: "Doing",
+    labels: [],
+    links: [],
+    children: [],
+    reverseLinks: [],
+    body: "",
+    extras: {},
+    warnings: [],
+  };
+  await act(async () => {
+    taskUpdatedListener?.({
+      event: "task-updated",
+      id: 1,
+      payload: {
+        ...WATCHER_SESSION_FIXTURE,
+        revision: 2,
+        eventSeq: 1,
+        changeId: "1-1",
+        cacheMutating: true,
+        payload: { task },
+      },
+    });
+  });
+  expect(detailHeading()).toBe("外部のタイトル");
+  expect(statusFieldText()).toContain("Doing");
+
+  await act(async () => {
+    failUpdate();
+  });
+  expect(detailHeading()).toBe("外部のタイトル");
+  expect(statusFieldText()).toContain("Todo");
 });
