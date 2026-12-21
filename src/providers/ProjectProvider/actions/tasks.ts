@@ -70,7 +70,8 @@ export const createTaskAction = (
 };
 
 /**
- * 現在のプロジェクトのタスクを仮反映し、保存結果に応じて確定または復元する。
+ * 現在のプロジェクトのタスクを更新し、保存結果に応じて確定または復元する。
+ * title / status / priority / labels / body のうち、undefined 以外の値を明示した項目だけを仮反映する。
  *
  * @param deps task action に必要な queue / version / state / dispatch 依存
  * @param params update_task に渡す更新パラメータ
@@ -113,6 +114,7 @@ export const updateTaskAction = (
         ProjectError.invalidState("更新対象のタスクが見つかりません"),
       );
     }
+
     const update = OptimisticTaskUpdate.create(snapshot.value, params);
     if (Option.isSome(update)) {
       dispatchTaskUpdated(update.value.optimistic);
@@ -122,10 +124,12 @@ export const updateTaskAction = (
       if (!Option.isSome(update)) {
         return;
       }
+
       const current = findCurrentTask();
       if (!Option.isSome(current)) {
         return;
       }
+
       const restored = OptimisticTaskUpdate.rollback(
         update.value,
         current.value,
@@ -139,6 +143,7 @@ export const updateTaskAction = (
     if (!isProjectCurrent(deps.projectVersion, version)) {
       return Result.err(ProjectError.projectSwitched());
     }
+
     if (!Result.isOk(result)) {
       rollback();
       return Result.err(ProjectError.tauri(result.error));

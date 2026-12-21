@@ -51,12 +51,13 @@ export const OptimisticTaskUpdate = {
     changes: TaskChanges,
   ): Option<OptimisticTaskUpdate> => {
     const hasOwn = Object.prototype.hasOwnProperty;
-    const fields = Object.values(OptimisticFields).filter(
-      (field) => hasOwn.call(changes, field) && changes[field] !== undefined,
-    );
+    const isSpecified = (field: OptimisticField): boolean =>
+      hasOwn.call(changes, field) && changes[field] !== undefined;
+    const fields = Object.values(OptimisticFields).filter(isSpecified);
     if (!hasFields(fields)) {
       return Option.none();
     }
+
     return Option.some({
       snapshot,
       optimistic: withFields({ base: snapshot, source: changes, fields }),
@@ -80,6 +81,7 @@ export const OptimisticTaskUpdate = {
     if (!hasFields(fields)) {
       return Option.none();
     }
+
     return Option.some(withFields({ base: current, source: snapshot, fields }));
   },
 } as const;
