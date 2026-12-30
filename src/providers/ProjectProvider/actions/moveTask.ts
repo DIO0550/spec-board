@@ -1,20 +1,19 @@
 import { moveTask, type TauriError } from "@/lib/tauri";
 import type { Task, TaskFilePath } from "@/types/task";
+import { arrayShallowEq } from "@/utils/array";
 import { Result, type Result as ResultT } from "@/utils/result";
 import { enqueueProjectCommand, isProjectCurrent } from "../concurrency";
 import { ProjectError } from "../errors";
 import type { ProjectAction, ProjectData } from "../reducer";
 import { ProjectState } from "../state/projectState";
-import { buildMovedFilePaths } from "./buildMovedFilePaths";
+import {
+  buildMovedFilePaths,
+  type MovedFilePaths,
+  type MoveTaskParams,
+} from "./buildMovedFilePaths";
 import type { TaskActionDeps } from "./deps";
 
-/** moveTask が受け取るパラメータ。 */
-export type MoveTaskParams = {
-  readonly taskFilePath: TaskFilePath;
-  readonly fromColumn: string;
-  readonly toColumn: string;
-  readonly toIndex: number;
-};
+export type { MoveTaskParams } from "./buildMovedFilePaths";
 
 /**
  * moveTask の楽観 dispatch / rollback 発生を呼び出し側に通知する callback。
@@ -58,53 +57,32 @@ const ensureLoaded = (
     ? Result.ok(undefined)
     : Result.err(ProjectError.invalidState());
 
-/**
- * drop 直前の Board 状態を保持する VO。companion object に振る舞いを集約し、
- * 楽観 dispatch 列 / rollback dispatch 列の組み立てはここに閉じる。
- * effect 側からは pure メソッドとして呼び出す。
- */
-export type MoveSnapshot = {
+/** キュー内の再検証時点の移動対象と、その時点のタスク一覧から求めた移動前後の並び。 */
+export type MoveSnapshot = MovedFilePaths & {
   readonly originalTask: Task;
-  readonly fromColumnOrderBefore: readonly TaskFilePath[];
-  readonly toColumnOrderBefore: readonly TaskFilePath[];
 };
 
-/**
- * 指定カラムに属するタスクの filePath 列を抽出する pure helper。
- *
- * @param data 現在の ProjectData
- * @param columnName 抽出対象カラム名
- * @returns 該当カラムに属するタスクの filePath 配列（既存並び順を維持）
- */
-const filePathsInColumn = (
-  data: ProjectData,
-  columnName: string,
-): readonly TaskFilePath[] =>
-  data.tasks.filter((t) => t.status === columnName).map((t) => t.filePath);
-
+/** タスク移動の仮反映・確定・復元に使うアクションを組み立てる。 */
 export const MoveSnapshot = {
   /**
-   * ProjectData と target Task から snapshot を採取する（pure）。
+   * キュー内で再検証した状態から移動前後の並びを求める。
    *
-   * @param data drop 直前の ProjectData
-   * @param originalTask 移動対象 task の immutable 参照
+   * @param checked 再検証を通過したプロジェクトと移動対象のタスク
    * @param params 移動パラメータ
-   * @returns 採取した MoveSnapshot
+   * @returns 移動対象のタスクと移動前後の並び
    */
   from: (
-    data: ProjectData,
-    originalTask: Task,
+    checked: RevalidatedSnapshot,
     params: MoveTaskParams,
   ): MoveSnapshot => ({
-    originalTask,
-    fromColumnOrderBefore: filePathsInColumn(data, params.fromColumn),
-    toColumnOrderBefore: filePathsInColumn(data, params.toColumn),
+    originalTask: checked.target,
+    ...buildMovedFilePaths(checked.data.tasks, params),
   }),
 
   /**
    * snapshot.originalTask を楽観 status (toColumn) で書き換えた新 Task を返す（pure）。
    *
-   * @param snapshot drop 直前 snapshot
+   * @param snapshot キュー内の再検証結果から作ったスナップショット
    * @param toColumn 移動先カラム名（楽観反映する新 status）
    * @returns status を toColumn に差し替えた新 Task
    */
@@ -116,16 +94,27 @@ export const MoveSnapshot = {
   /**
    * 同一カラム並び替えで「変化なし」かを判定する（pure）。
    *
-   * @param snapshot drop 直前 snapshot
-   * @param filePaths 並び替え後の filePath 列（提案順）
-   * @returns 提案順が toColumnOrderBefore と一致するなら true
+   * @param snapshot キュー内の再検証結果から作ったスナップショット
+   * @returns 移動前後で並びが変わらなければ true
    */
-  isSameOrder: (
+  isSameOrder: (snapshot: MoveSnapshot): boolean =>
+    arrayShallowEq(snapshot.toColumnOrderAfter, snapshot.toColumnOrderBefore),
+
+  /**
+   * 移動先カラムの並びを仮反映するアクションを組み立てる。
+   *
+   * @param snapshot 移動前後の並びを持つスナップショット
+   * @param toColumn 移動先カラム名
+   * @returns 移動後の並びを反映するアクション
+   */
+  optimisticOrderDispatch: (
     snapshot: MoveSnapshot,
-    filePaths: readonly TaskFilePath[],
-  ): boolean =>
-    filePaths.length === snapshot.toColumnOrderBefore.length &&
-    filePaths.every((p, i) => p === snapshot.toColumnOrderBefore[i]),
+    toColumn: string,
+  ): ProjectAction => ({
+    type: "card-order-updated",
+    columnName: toColumn,
+    filePaths: [...snapshot.toColumnOrderAfter],
+  }),
 
   /**
    * カラム間 楽観 dispatch 列（pure）。
@@ -133,28 +122,24 @@ export const MoveSnapshot = {
    *
    * @param params 移動パラメータ
    * @param optimisticTask 楽観反映する Task（確定段の同一性判定に同じ参照を使う）
-   * @param optimisticToOrder 楽観反映後の toColumn filePath 列
+   * @param snapshot 移動前後の並びを持つスナップショット
    * @returns dispatch 順に並んだ ProjectAction の配列
    */
   optimisticCrossDispatches: (
     params: MoveTaskParams,
     optimisticTask: Task,
-    optimisticToOrder: readonly TaskFilePath[],
+    snapshot: MoveSnapshot,
   ): readonly ProjectAction[] => [
     {
       type: "task-updated",
       originalFilePath: params.taskFilePath,
       task: optimisticTask,
     },
-    {
-      type: "card-order-updated",
-      columnName: params.toColumn,
-      filePaths: [...optimisticToOrder],
-    },
+    MoveSnapshot.optimisticOrderDispatch(snapshot, params.toColumn),
   ],
 
   /**
-   * カラム間 updateTask 失敗時の rollback 段（逆順）（pure）。
+   * カラム間 move_task 失敗時の rollback 段（逆順）（pure）。
    *
    * IPC 待機中に外部 listener（file watcher 由来の task-updated event 等）が
    * 同一 task を concurrent に更新している可能性があるため、`currentTask`
@@ -172,7 +157,7 @@ export const MoveSnapshot = {
    *   更新が入ったとみなし、task-updated rollback を省略して cardOrder のみ
    *   復元する。snapshot で上書きしないことで外部更新を保護する。
    *
-   * @param snapshot drop 直前 snapshot
+   * @param snapshot キュー内の再検証結果から作ったスナップショット
    * @param params 移動パラメータ
    * @param currentTask rollback 直前の最新 state における target task
    * @returns 逆順 rollback 用 ProjectAction 配列（2〜3 段）
@@ -328,13 +313,14 @@ const revalidateInsideQueue = (
   params: MoveTaskParams,
   version: number,
 ): ResultT<RevalidatedSnapshot, ProjectError> => {
-  if (
-    !ProjectState.canAcceptDataCommand(deps.getState()) ||
-    !isProjectCurrent(deps.projectVersion, version)
-  ) {
+  const state = deps.getState();
+  const canExecuteMove =
+    ProjectState.canAcceptDataCommand(state) &&
+    isProjectCurrent(deps.projectVersion, version);
+  if (!canExecuteMove) {
     return Result.err(ProjectError.projectSwitched());
   }
-  const data = ProjectState.visibleData(deps.getState());
+  const data = ProjectState.visibleData(state);
   if (data === null) {
     return Result.err(ProjectError.invalidState());
   }
@@ -357,6 +343,13 @@ const revalidateInsideQueue = (
   return Result.ok({ data, target });
 };
 
+/** キュー内で実行する移動指定とスナップショット、対象のプロジェクト世代。 */
+type MoveExecution = {
+  readonly params: MoveTaskParams;
+  readonly snapshot: MoveSnapshot;
+  readonly version: number;
+};
+
 /**
  * 副作用付きの実行ロジックを集約する companion object。
  * MoveSnapshot（pure）が組み立てた dispatch 列を流したり IPC を呼んだりするのがここ。
@@ -372,22 +365,34 @@ const MoveExecution = {
     }
   },
 
-  /** カラム間移動 全体。orchestrator から呼ばれる単一 effect entry。 */
+  /**
+   * 移動先の旧順序を照合条件にして、仮反映した並びを保存する。
+   *
+   * @param params 移動パラメータ
+   * @param snapshot 仮反映に使ったスナップショット
+   * @returns 保存後のタスク、または保存に失敗した場合の IPC エラー
+   */
+  persist: (params: MoveTaskParams, snapshot: MoveSnapshot) =>
+    moveTask({
+      filePath: params.taskFilePath,
+      fromColumn: params.fromColumn,
+      toColumn: params.toColumn,
+      toColumnFilePaths: snapshot.toColumnOrderAfter,
+      expectedToColumnOrder: snapshot.toColumnOrderBefore,
+    }),
+
+  /**
+   * カラム間の移動を仮反映し、保存結果に応じて確定または復元する。
+   *
+   * @param deps タスク操作の依存
+   * @param callbacks 仮反映と復元の通知先
+   * @returns 保存に成功すれば成功、プロジェクト切り替え時または保存失敗時はエラー
+   */
   crossColumn: async (
     deps: TaskActionDeps,
-    params: MoveTaskParams,
-    snapshot: MoveSnapshot,
-    version: number,
+    { params, snapshot, version }: MoveExecution,
     callbacks: MoveTaskCallbacks | undefined,
   ): Promise<ResultT<void, ProjectError>> => {
-    const baseData = ProjectState.visibleData(deps.getState());
-    const optimisticToOrder = buildMovedFilePaths(
-      baseData?.tasks ?? [],
-      params.taskFilePath,
-      params.fromColumn,
-      params.toColumn,
-      params.toIndex,
-    );
     // 確定段で「待機中に外部更新が入ったか」を参照比較で見分けるため、楽観 dispatch した
     // Task の参照をここで保持しておく。
     const optimisticTask = MoveSnapshot.toOptimisticTask(
@@ -396,11 +401,7 @@ const MoveExecution = {
     );
     MoveExecution.dispatchAll(
       deps,
-      MoveSnapshot.optimisticCrossDispatches(
-        params,
-        optimisticTask,
-        optimisticToOrder,
-      ),
+      MoveSnapshot.optimisticCrossDispatches(params, optimisticTask, snapshot),
     );
     safeCallback(callbacks?.onOptimisticApplied, {
       taskFilePath: params.taskFilePath,
@@ -408,22 +409,15 @@ const MoveExecution = {
       toColumn: params.toColumn,
     });
 
-    const moveResult = await moveTask({
-      filePath: params.taskFilePath,
-      fromColumn: params.fromColumn,
-      toColumn: params.toColumn,
-      toColumnFilePaths: optimisticToOrder,
-      expectedToColumnOrder: snapshot.toColumnOrderBefore,
-    });
+    const moveResult = await MoveExecution.persist(params, snapshot);
     const guard = versionGuard(deps, version);
     if (guard) {
       return guard;
     }
+    const currentTask = ProjectState.visibleData(deps.getState())?.tasks.find(
+      (t) => t.filePath === params.taskFilePath,
+    );
     if (!moveResult.ok) {
-      const beforeRollback = ProjectState.visibleData(deps.getState());
-      const currentTask = beforeRollback?.tasks.find(
-        (t) => t.filePath === params.taskFilePath,
-      );
       MoveExecution.dispatchAll(
         deps,
         MoveSnapshot.rollbackCrossDispatches(snapshot, params, currentTask),
@@ -440,10 +434,6 @@ const MoveExecution = {
     // cardOrder は BE が楽観 dispatch と同じ並びを永続化済みのため、確定 dispatch は
     // task-updated だけでよい（再計算した card-order-updated を流すと、IPC 待機中に
     // 入った外部更新を巻き戻してしまう）。
-    const beforeConfirm = ProjectState.visibleData(deps.getState());
-    const currentTask = beforeConfirm?.tasks.find(
-      (t) => t.filePath === params.taskFilePath,
-    );
     MoveExecution.dispatchAll(
       deps,
       MoveSnapshot.confirmedCrossDispatches(
@@ -456,37 +446,23 @@ const MoveExecution = {
     return Result.ok(undefined);
   },
 
-  /** 同一カラム並び替え 全体。orchestrator から呼ばれる単一 effect entry。 */
+  /**
+   * 同じカラムで並びが変わる場合だけ仮反映して保存する。
+   *
+   * @param deps タスク操作の依存
+   * @returns 並びが変わらないか保存に成功すれば成功、プロジェクト切り替え時または保存失敗時はエラー
+   */
   sameColumn: async (
     deps: TaskActionDeps,
-    params: MoveTaskParams,
-    snapshot: MoveSnapshot,
-    version: number,
-    data: ProjectData,
+    { params, snapshot, version }: MoveExecution,
   ): Promise<ResultT<void, ProjectError>> => {
-    const filePaths = buildMovedFilePaths(
-      data.tasks,
-      params.taskFilePath,
-      params.fromColumn,
-      params.toColumn,
-      params.toIndex,
-    );
-    if (MoveSnapshot.isSameOrder(snapshot, filePaths)) {
+    if (MoveSnapshot.isSameOrder(snapshot)) {
       return Result.ok(undefined);
     }
-    deps.dispatch({
-      type: "card-order-updated",
-      columnName: params.toColumn,
-      filePaths,
-    });
-    const moveResult = await moveTask({
-      filePath: params.taskFilePath,
-      fromColumn: params.fromColumn,
-      toColumn: params.toColumn,
-      toColumnFilePaths: filePaths,
-      // 宛先＝移動元なので、toColumnOrderBefore が移動前の並びを表す。
-      expectedToColumnOrder: snapshot.toColumnOrderBefore,
-    });
+    deps.dispatch(
+      MoveSnapshot.optimisticOrderDispatch(snapshot, params.toColumn),
+    );
+    const moveResult = await MoveExecution.persist(params, snapshot);
     const guard = versionGuard(deps, version);
     if (guard) {
       return guard;
@@ -505,16 +481,8 @@ const MoveExecution = {
 } as const;
 
 /**
- * Drop 確定時に Board から呼ばれる単一 entry point。
- * preflight + queue + 分岐のみの薄い orchestrator。
- *
- * status 変更と cardOrder 更新は BE 側で 1 つの command にまとまっているため、
- * IPC は経路を問わず 1 回だけで、結果は確定か rollback の 2 分岐に収束する。
- *
- * - fromColumn !== toColumn: 楽観 dispatch（task-updated + card-order-updated）→
- *   move_task IPC → 成功なら task-updated で確定、失敗なら 3 段 rollback
- * - fromColumn === toColumn: 楽観 dispatch（card-order-updated）→ move_task IPC →
- *   成功なら追加 dispatch なし、失敗なら 1 段 rollback
+ * ドロップ時の移動指定をキュー内で再検証し、同じカラムの並び替えかカラム間の移動を実行する。
+ * 並びが変わらない同一カラムの移動では仮反映も保存もしない。
  *
  * @param deps queue / version / state / dispatch 依存
  * @param params 移動パラメータ
@@ -536,10 +504,10 @@ export const moveTaskAction = (
     if (!checked.ok) {
       return checked;
     }
-    const { data, target } = checked.value;
-    const snapshot = MoveSnapshot.from(data, target, params);
+    const snapshot = MoveSnapshot.from(checked.value, params);
+    const execution = { params, snapshot, version };
     return params.fromColumn !== params.toColumn
-      ? MoveExecution.crossColumn(deps, params, snapshot, version, callbacks)
-      : MoveExecution.sameColumn(deps, params, snapshot, version, data);
+      ? MoveExecution.crossColumn(deps, execution, callbacks)
+      : MoveExecution.sameColumn(deps, execution);
   });
 };

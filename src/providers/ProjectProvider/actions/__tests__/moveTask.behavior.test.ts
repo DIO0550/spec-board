@@ -1238,3 +1238,219 @@ test.each([
   expect(harness.actions).toEqual([]);
   expect(moveTaskMock).not.toHaveBeenCalled();
 });
+
+const A = taskFilePathFixture("tasks/a.md");
+const B = taskFilePathFixture("tasks/b.md");
+const C = taskFilePathFixture("tasks/c.md");
+const D = taskFilePathFixture("tasks/d.md");
+const E = taskFilePathFixture("tasks/e.md");
+
+const setupMoveToDone = (
+  data: ProjectData,
+  response: Result<Task, TauriError>,
+) => {
+  const harness = setupLoaded(data);
+  let doneOrderAtIpc: ProjectAction | undefined;
+  moveTaskMock.mockImplementation(async () => {
+    doneOrderAtIpc = harness.actions
+      .filter(
+        (action) =>
+          action.type === "card-order-updated" && action.columnName === "Done",
+      )
+      .pop();
+    return response;
+  });
+
+  const moveToDone = (taskFilePath: Task["filePath"], toIndex: number) =>
+    moveTaskAction(harness.deps, {
+      taskFilePath,
+      fromColumn: "Todo",
+      toColumn: "Done",
+      toIndex,
+    });
+
+  const expectOrderAtIpc = ({
+    before,
+    after,
+  }: {
+    before: readonly Task["filePath"][];
+    after: readonly Task["filePath"][];
+  }) => {
+    expect(doneOrderAtIpc).toEqual({
+      type: "card-order-updated",
+      columnName: "Done",
+      filePaths: after,
+    });
+    expect(moveTaskMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedToColumnOrder: before,
+        toColumnFilePaths: after,
+      }),
+    );
+  };
+  return { ...harness, moveToDone, expectOrderAtIpc };
+};
+
+const setupMoveOfA = (done: readonly Task["filePath"][]) =>
+  setupMoveToDone(
+    makeData([[A, "Todo"], ...done.map((path) => [path, "Done"] as const)]),
+    Result.ok(makeTask({ filePath: A, status: "Done" })),
+  );
+
+test("カラム間移動で挿入位置が負なら先頭に仮反映して保存する", async () => {
+  const harness = setupMoveOfA([B, C]);
+
+  await harness.moveToDone(A, -1);
+
+  harness.expectOrderAtIpc({ before: [B, C], after: [A, B, C] });
+});
+
+test("空カラムへの移動では移動したカードだけを仮反映して保存する", async () => {
+  const harness = setupMoveOfA([]);
+
+  await harness.moveToDone(A, 0);
+
+  harness.expectOrderAtIpc({ before: [], after: [A] });
+});
+
+test("キュー待機中に移動先の並びが変わると変更後の並びに挿入して仮反映と保存を行う", async () => {
+  const harness = setupMoveOfA([B, C]);
+
+  const pending = harness.moveToDone(A, 1);
+  harness.deps.dispatch({
+    type: "card-order-updated",
+    columnName: "Done",
+    filePaths: [C, B],
+  });
+  await pending;
+
+  harness.expectOrderAtIpc({ before: [C, B], after: [C, A, B] });
+});
+
+test("カラムの途中から別カラムの途中への移動に失敗すると両カラムが元の並びに戻る", async () => {
+  const harness = setupMoveToDone(
+    makeData([
+      [A, "Todo"],
+      [B, "Todo"],
+      [C, "Todo"],
+      [D, "Done"],
+      [E, "Done"],
+    ]),
+    Result.err(new TauriError("IO_ERROR", "書き込みに失敗しました")),
+  );
+
+  const result = await harness.moveToDone(B, 1);
+
+  harness.expectOrderAtIpc({ before: [D, E], after: [D, B, E] });
+  expect(result.ok).toBe(false);
+  const state = harness.state.current;
+  const tasks = state.kind === "loaded" ? state.data.tasks : [];
+  const columnOrder = (column: string) =>
+    tasks.filter((task) => task.status === column).map((task) => task.filePath);
+  expect(columnOrder("Todo")).toEqual([A, B, C]);
+  expect(columnOrder("Done")).toEqual([D, E]);
+});
+
+const setupTodoReorder = () => {
+  const harness = setupLoaded(
+    makeData([
+      [A, "Todo"],
+      [B, "Todo"],
+      [C, "Todo"],
+    ]),
+  );
+  const moveWithinTodo = (taskFilePath: Task["filePath"], toIndex: number) =>
+    moveTaskAction(harness.deps, {
+      taskFilePath,
+      fromColumn: "Todo",
+      toColumn: "Todo",
+      toIndex,
+    });
+  return { ...harness, moveWithinTodo };
+};
+
+const TodoReordered: ProjectAction = {
+  type: "card-order-updated",
+  columnName: "Todo",
+  filePaths: [A, C, B],
+};
+
+test("同じカラムの途中へ上げると、指定位置に仮反映してから移動前後の並びを送る", async () => {
+  const harness = setupTodoReorder();
+  moveTaskMock.mockImplementation(async () => {
+    expect(harness.actions).toEqual([TodoReordered]);
+    return Result.ok(makeTask({ filePath: C }));
+  });
+
+  await harness.moveWithinTodo(C, 1);
+
+  expect(moveTaskMock).toHaveBeenCalledWith(
+    expect.objectContaining({
+      expectedToColumnOrder: [A, B, C],
+      toColumnFilePaths: TodoReordered.filePaths,
+    }),
+  );
+});
+
+test("自分の直後にドロップしても並びが変わらないため仮反映も保存もしない", async () => {
+  const harness = setupTodoReorder();
+  moveTaskMock.mockResolvedValue(Result.ok(makeTask({ filePath: B })));
+
+  const result = await harness.moveWithinTodo(B, 2);
+
+  expect(result.ok).toBe(true);
+  expect(harness.actions).toEqual([]);
+  expect(moveTaskMock).not.toHaveBeenCalled();
+});
+
+const ProjectSwitchedResult = {
+  ok: false,
+  error: { kind: "invalid-state", reason: "project-switched" },
+};
+
+test.each([
+  [
+    "世代変更",
+    (harness: Harness) => {
+      invalidateProject(harness.deps.projectVersion);
+      return harness.state.current;
+    },
+  ],
+  ["idle への遷移", (): ProjectState => ({ kind: "idle" })],
+])("キュー待機中に%sがあるとプロジェクト切り替えとして移動を中止する", async (_name, change) => {
+  const harness = setupMoveOfA([]);
+
+  const pending = harness.moveToDone(A, 0);
+  harness.state.current = change(harness);
+
+  expect(await pending).toMatchObject(ProjectSwitchedResult);
+  expect(harness.actions).toEqual([]);
+  expect(moveTaskMock).not.toHaveBeenCalled();
+  expect(harness.requestResync).not.toHaveBeenCalled();
+});
+
+test("同一カラムの保存中に世代が変わると競合が返っても復元も再同期もしない", async () => {
+  const harness = setupTodoReorder();
+  moveTaskMock.mockImplementation(async () => {
+    invalidateProject(harness.deps.projectVersion);
+    return Result.err(new TauriError("CONFLICT", "並びが変わりました"));
+  });
+
+  const result = await harness.moveWithinTodo(C, 1);
+
+  expect(result).toMatchObject(ProjectSwitchedResult);
+  expect(harness.actions).toEqual([TodoReordered]);
+  expect(harness.requestResync).not.toHaveBeenCalled();
+});
+
+test("同一カラムの並び替えで書き込みに失敗しても再同期は要求しない", async () => {
+  const harness = setupTodoReorder();
+  moveTaskMock.mockResolvedValue(
+    Result.err(new TauriError("IO_ERROR", "書き込みに失敗しました")),
+  );
+
+  const result = await harness.moveWithinTodo(C, 1);
+
+  expect(result.ok).toBe(false);
+  expect(harness.requestResync).not.toHaveBeenCalled();
+});
