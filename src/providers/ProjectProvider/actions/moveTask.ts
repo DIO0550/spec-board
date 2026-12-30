@@ -1,5 +1,6 @@
 import { moveTask, type TauriError } from "@/lib/tauri";
 import type { Task, TaskFilePath } from "@/types/task";
+import { arrayShallowEq } from "@/utils/array";
 import { Result, type Result as ResultT } from "@/utils/result";
 import { enqueueProjectCommand, isProjectCurrent } from "../concurrency";
 import { ProjectError } from "../errors";
@@ -97,20 +98,16 @@ export const MoveSnapshot = {
    * @returns 移動前後で並びが変わらなければ true
    */
   isSameOrder: (snapshot: MoveSnapshot): boolean =>
-    snapshot.toColumnOrderAfter.length ===
-      snapshot.toColumnOrderBefore.length &&
-    snapshot.toColumnOrderAfter.every(
-      (p, i) => p === snapshot.toColumnOrderBefore[i],
-    ),
+    arrayShallowEq(snapshot.toColumnOrderAfter, snapshot.toColumnOrderBefore),
 
   /**
-   * 移動先カラムの並びを仮反映する。
+   * 移動先カラムの並びを仮反映するアクションを組み立てる。
    *
    * @param snapshot 移動前後の並びを持つスナップショット
    * @param toColumn 移動先カラム名
    * @returns 移動後の並びを反映するアクション
    */
-  optimisticOrder: (
+  optimisticOrderDispatch: (
     snapshot: MoveSnapshot,
     toColumn: string,
   ): ProjectAction => ({
@@ -138,7 +135,7 @@ export const MoveSnapshot = {
       originalFilePath: params.taskFilePath,
       task: optimisticTask,
     },
-    MoveSnapshot.optimisticOrder(snapshot, params.toColumn),
+    MoveSnapshot.optimisticOrderDispatch(snapshot, params.toColumn),
   ],
 
   /**
@@ -316,13 +313,14 @@ const revalidateInsideQueue = (
   params: MoveTaskParams,
   version: number,
 ): ResultT<RevalidatedSnapshot, ProjectError> => {
-  if (
-    !ProjectState.canAcceptDataCommand(deps.getState()) ||
-    !isProjectCurrent(deps.projectVersion, version)
-  ) {
+  const state = deps.getState();
+  const canExecuteMove =
+    ProjectState.canAcceptDataCommand(state) &&
+    isProjectCurrent(deps.projectVersion, version);
+  if (!canExecuteMove) {
     return Result.err(ProjectError.projectSwitched());
   }
-  const data = ProjectState.visibleData(deps.getState());
+  const data = ProjectState.visibleData(state);
   if (data === null) {
     return Result.err(ProjectError.invalidState());
   }
@@ -461,7 +459,9 @@ const MoveExecution = {
     if (MoveSnapshot.isSameOrder(snapshot)) {
       return Result.ok(undefined);
     }
-    deps.dispatch(MoveSnapshot.optimisticOrder(snapshot, params.toColumn));
+    deps.dispatch(
+      MoveSnapshot.optimisticOrderDispatch(snapshot, params.toColumn),
+    );
     const moveResult = await MoveExecution.persist(params, snapshot);
     const guard = versionGuard(deps, version);
     if (guard) {
