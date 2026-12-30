@@ -1409,17 +1409,19 @@ const ProjectSwitchedResult = {
 };
 
 test.each([
-  "世代変更",
-  "idle への遷移",
-])("キュー待機中に%sがあるとプロジェクト切り替えとして移動を中止する", async (change) => {
+  [
+    "世代変更",
+    (harness: Harness) => {
+      invalidateProject(harness.deps.projectVersion);
+      return harness.state.current;
+    },
+  ],
+  ["idle への遷移", (): ProjectState => ({ kind: "idle" })],
+])("キュー待機中に%sがあるとプロジェクト切り替えとして移動を中止する", async (_name, change) => {
   const harness = setupMoveOfA([]);
 
   const pending = harness.moveToDone(A, 0);
-  if (change === "世代変更") {
-    invalidateProject(harness.deps.projectVersion);
-  } else {
-    harness.state.current = { kind: "idle" };
-  }
+  harness.state.current = change(harness);
 
   expect(await pending).toMatchObject(ProjectSwitchedResult);
   expect(harness.actions).toEqual([]);
