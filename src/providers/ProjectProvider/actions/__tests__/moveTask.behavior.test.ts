@@ -1350,3 +1350,105 @@ test("カラムの途中から別カラムの途中への移動に失敗する�
   expect(columnOrder("Todo")).toEqual([A, B, C]);
   expect(columnOrder("Done")).toEqual([D, E]);
 });
+
+const setupTodoReorder = () => {
+  const harness = setupLoaded(
+    makeData([
+      [A, "Todo"],
+      [B, "Todo"],
+      [C, "Todo"],
+    ]),
+  );
+  const moveWithinTodo = (taskFilePath: Task["filePath"], toIndex: number) =>
+    moveTaskAction(harness.deps, {
+      taskFilePath,
+      fromColumn: "Todo",
+      toColumn: "Todo",
+      toIndex,
+    });
+  return { ...harness, moveWithinTodo };
+};
+
+const TodoReordered: ProjectAction = {
+  type: "card-order-updated",
+  columnName: "Todo",
+  filePaths: [A, C, B],
+};
+
+test("同じカラムの途中へ上げると、指定位置に仮反映してから移動前後の並びを送る", async () => {
+  const harness = setupTodoReorder();
+  moveTaskMock.mockImplementation(async () => {
+    expect(harness.actions).toEqual([TodoReordered]);
+    return Result.ok(makeTask({ filePath: C }));
+  });
+
+  await harness.moveWithinTodo(C, 1);
+
+  expect(moveTaskMock).toHaveBeenCalledWith(
+    expect.objectContaining({
+      expectedToColumnOrder: [A, B, C],
+      toColumnFilePaths: TodoReordered.filePaths,
+    }),
+  );
+});
+
+test("自分の直後にドロップしても並びが変わらないため仮反映も保存もしない", async () => {
+  const harness = setupTodoReorder();
+  moveTaskMock.mockResolvedValue(Result.ok(makeTask({ filePath: B })));
+
+  const result = await harness.moveWithinTodo(B, 2);
+
+  expect(result.ok).toBe(true);
+  expect(harness.actions).toEqual([]);
+  expect(moveTaskMock).not.toHaveBeenCalled();
+});
+
+const ProjectSwitchedResult = {
+  ok: false,
+  error: { kind: "invalid-state", reason: "project-switched" },
+};
+
+test.each([
+  "世代変更",
+  "idle への遷移",
+])("キュー待機中に%sがあるとプロジェクト切り替えとして移動を中止する", async (change) => {
+  const harness = setupMoveOfA([]);
+
+  const pending = harness.moveToDone(A, 0);
+  if (change === "世代変更") {
+    invalidateProject(harness.deps.projectVersion);
+  } else {
+    harness.state.current = { kind: "idle" };
+  }
+
+  expect(await pending).toMatchObject(ProjectSwitchedResult);
+  expect(harness.actions).toEqual([]);
+  expect(moveTaskMock).not.toHaveBeenCalled();
+  expect(harness.requestResync).not.toHaveBeenCalled();
+});
+
+test("同一カラムの保存中に世代が変わると競合が返っても復元も再同期もしない", async () => {
+  const harness = setupTodoReorder();
+  moveTaskMock.mockImplementation(async () => {
+    invalidateProject(harness.deps.projectVersion);
+    return Result.err(new TauriError("CONFLICT", "並びが変わりました"));
+  });
+
+  const result = await harness.moveWithinTodo(C, 1);
+
+  expect(result).toMatchObject(ProjectSwitchedResult);
+  expect(harness.actions).toEqual([TodoReordered]);
+  expect(harness.requestResync).not.toHaveBeenCalled();
+});
+
+test("同一カラムの並び替えで書き込みに失敗しても再同期は要求しない", async () => {
+  const harness = setupTodoReorder();
+  moveTaskMock.mockResolvedValue(
+    Result.err(new TauriError("IO_ERROR", "書き込みに失敗しました")),
+  );
+
+  const result = await harness.moveWithinTodo(C, 1);
+
+  expect(result.ok).toBe(false);
+  expect(harness.requestResync).not.toHaveBeenCalled();
+});
